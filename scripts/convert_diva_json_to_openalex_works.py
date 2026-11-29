@@ -107,8 +107,10 @@ def pack_work(record_id: str, data: dict) -> dict:
     if kw_list:
         parts.append("Keywords: " + "; ".join(kw_list))
 
+    numeric_id = re.sub(r"\D", "", str(record_id)) or "0"
     return {
-        "id": record_id,
+        "work_id": numeric_id,
+        "diva_id": str(record_id),
         "title": title_str,
         "abstract": "\n\n".join(parts),
     }
