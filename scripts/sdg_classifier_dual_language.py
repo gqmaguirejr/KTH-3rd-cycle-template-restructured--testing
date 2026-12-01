@@ -3168,6 +3168,75 @@ def evaluate_strings_rules(text: str) -> tuple[dict[int, int], dict[int, list[tu
 
     return rule_counts, matched_rules
 
+# Terms for SDG 8 that are too broad on their own unless paired with at least
+# one substantive decent-work, labor-rights, or macroeconomic rule/term.
+SDG8_BROAD_AUX_TERMS = {
+    "workplace",
+    "workplaces",
+    "arbetskraft",
+    "productivity",
+    "produktivitet",
+    "employment",
+    "sysselsättning",
+    "human-computer interaction",
+    "människa-datorinteraktion",
+}
+
+# Mathematical / information-theoretic contexts that disqualify bare "inequality/inequalities" for SDG 10
+MATH_INEQUALITY_RE = re.compile(
+    r"\b(?:cauchy|schwarz|jensen|bell|triangle|variational|linear\s+matrix|"
+    r"chebyshev|markov|hölder|holder|minkowski|nash|martingale|concentration|"
+    r"isoperimetric|sobolev|poincaré|poincare|grönwall|gronwall|lmi)\b.{0,30}"
+    r"\binequalit(?:y|ies)\b",
+    re.IGNORECASE,
+)
+
+def _extract_phrase_text(entry: object) -> str:
+    """Extract the matched term/phrase string whether entry is a str or a tuple/list."""
+    if isinstance(entry, (tuple, list)):
+        return str(entry[0])
+    return str(entry)
+
+
+def _extract_entry_weight(entry: object) -> int:
+    """Extract the numeric hit count/weight from a tuple entry (defaulting to 1)."""
+    if isinstance(entry, (tuple, list)) and len(entry) >= 2 and isinstance(entry[1], int):
+        return entry[1]
+    return 1
+
+
+def refine_sdg8_and_sdg10(
+    counts: dict[int, int],
+    matched_phrases: dict[int, list],
+    full_text: str,
+) -> tuple[dict[int, int], dict[int, list]]:
+    """
+    Suppress false-positive bleed on SDG 8 (broad organizational/HCI/workforce terms)
+    and SDG 10 (mathematical inequalities) and return updated (counts, matched_phrases).
+    """
+    # 1. SDG 8: require at least one substantive term/rule if any hits exist
+    if counts.get(8, 0) > 0 and matched_phrases.get(8):
+        unique_8 = {_extract_phrase_text(p).strip().lower() for p in matched_phrases[8]}
+        if unique_8 and unique_8.issubset(SDG8_BROAD_AUX_TERMS):
+            counts[8] = 0
+            matched_phrases[8] = []
+
+    # 2. SDG 10: strip hits from bare "inequality/inequalities" when math-inequality context appears
+    if counts.get(10, 0) > 0 and matched_phrases.get(10) and MATH_INEQUALITY_RE.search(full_text):
+        kept = []
+        removed = 0
+        for entry in matched_phrases[10]:
+            phrase = _extract_phrase_text(entry).strip()
+            if re.fullmatch(r"inequalit(?:y|ies)", phrase, re.IGNORECASE):
+                removed += _extract_entry_weight(entry)
+            else:
+                kept.append(entry)
+        if removed > 0:
+            matched_phrases[10] = kept
+            counts[10] = max(0, counts[10] - removed)
+
+    return counts, matched_phrases
+
 def scan_text_for_sdgs(
     text: str,
 ) -> tuple[dict[int, int], dict[int, list[tuple[str, int]]], set[int]]:
@@ -3222,6 +3291,9 @@ def scan_text_for_sdgs(
     for g in range(1, 18):
         counts[g] += strings_counts[g]
         matched_phrases[g].extend(strings_matched[g])
+
+    # Post-Track 3 lexical disambiguation for SDG 8 and SDG 10
+    counts, matched_phrases = refine_sdg8_and_sdg10(counts, matched_phrases, text)
 
     # Track 4: Explicit author declarations
     explicit_mentions = extract_explicit_sdg_mentions(text)

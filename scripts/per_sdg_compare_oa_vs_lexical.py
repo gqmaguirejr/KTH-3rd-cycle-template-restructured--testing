@@ -304,15 +304,15 @@ def main() -> None:
         )
 
         latex_rows_vs_author.append(
-            f"  \\gls{{SDG}}~{g} & \\num{{{n_auth}}} & \\num{{{n_oa}}} & \\num{{{n_lex}}} & "
-            f"\\qty{{{oa_p:.1f}}}{{\\percent}} & \\qty{{{oa_r:.1f}}}{{\\percent}} & \\qty{{{oa_f1:.1f}}}{{\\percent}} & "
-            f"\\qty{{{la_p:.1f}}}{{\\percent}} & \\qty{{{la_r:.1f}}}{{\\percent}} & \\qty{{{la_f1:.1f}}}{{\\percent}} \\\\"
+            f"  \\gls{{SDG}}~{g} & {n_auth} & {n_oa} & {n_lex} & "
+            f"{oa_p:.1f} & {oa_r:.1f} & {oa_f1:.1f} & "
+            f"{la_p:.1f} & {la_r:.1f} & {la_f1:.1f} \\\\"
         )
 
         latex_rows_vs_oa.append(
-            f"  \\gls{{SDG}}~{g} & \\num{{{n_oa}}} & \\num{{{n_lex}}} & "
-            f"\\num{{{lo_tp}}} & \\num{{{lo_fp}}} & \\num{{{lo_fn}}} & "
-            f"\\qty{{{lo_p:.1f}}}{{\\percent}} & \\qty{{{lo_r:.1f}}}{{\\percent}} & \\qty{{{lo_f1:.1f}}}{{\\percent}} \\\\"
+            f"  \\gls{{SDG}}~{g} & {n_oa} & {n_lex} & "
+            f"{lo_tp} & {lo_fp} & {lo_fn} & "
+            f"{lo_p:.1f} & {lo_r:.1f} & {lo_f1:.1f} \\\\"
         )
 
     print("-" * len(header))
@@ -332,52 +332,50 @@ def main() -> None:
 
     if args.latex_out:
         latex_text = "\n".join(
-            [
-                "% Table 1: Per-SDG comparison against DiVA Author Labels",
-                "\\begin{table}[htbp]",
-                "  \\centering",
-                f"  \\caption{{Per-\\gls{{SDG}} comparison of OpenAlex ($\\text{{score}} \\ge {args.oa_threshold}$) and the dual-language lexical classifier ($\\ge \\num{{{args.min_hits}}}$~hits) against author-assigned \\glspl{{SDG}} in \\gls{{DiVA}} ($N = \\num{{{n_total}}}$).}}",
-                "  \\label{tab:diva_per_sdg_vs_author}",
-                "  \\begin{tabular}{@{}l *{3}{S[table-format=3.0]} *{6}{S[table-format=3.1]}@{}}",
-                "    \\toprule",
-                "    & \\multicolumn{3}{c}{Assigned Count} & \\multicolumn{3}{c}{OpenAlex vs.\\ Author (\\%)} & \\multicolumn{3}{c}{Lexical vs.\\ Author (\\%)} \\\\",
-                "    \\cmidrule(lr){2-4} \\cmidrule(lr){5-7} \\cmidrule(lr){8-10}",
-                "    {Goal} & {Auth} & {OA} & {Lex} & {P} & {R} & {$F_1$} & {P} & {R} & {$F_1$} \\\\",
-                "    \\midrule",
-                *latex_rows_vs_author,
-                "    \\midrule",
-                f"    Micro Total & {n_auth_tot} & {n_oa_tot} & {n_lex_tot} & "
-                f"{oa_p:.1f} & {oa_r:.1f} & {oa_f1:.1f} & "
-                f"{la_p:.1f} & {la_r:.1f} & {la_f1:.1f} \\\\",
-                "    \\bottomrule",
-                "  \\end{tabular}",
-                "\\end{table}",
-                "",
-                "% Table 2: Direct per-SDG agreement (Dual-Language Lexical vs. OpenAlex)",
-                "\\begin{table}[htbp]",
-                "  \\centering",
-                f"  \\caption{{Direct per-\\gls{{SDG}} agreement between the dual-language lexical classifier ($\\ge \\num{{{args.min_hits}}}$~hits) and OpenAlex ($\\text{{score}} \\ge {args.oa_threshold}$) across $N = \\num{{{n_total}}}$ matched \\gls{{DiVA}} records.}}",
-                "  \\label{tab:diva_per_sdg_lexical_vs_oa}",
-                "  \\begin{tabular}{@{}l *{5}{S[table-format=3.0]} *{3}{S[table-format=3.1]}@{}}",
-                "    \\toprule",
-                "    & \\multicolumn{2}{c}{Count} & \\multicolumn{3}{c}{Contingency} & \\multicolumn{3}{c}{Lexical vs.\\ OpenAlex (\\%)} \\\\",
-                "    \\cmidrule(lr){2-3} \\cmidrule(lr){4-6} \\cmidrule(lr){7-9}",
-                "    {Goal} & {OA} & {Lex} & {TP} & {FP} & {FN} & {P} & {R} & {$F_1$} \\\\",
-                "    \\midrule",
-                *latex_rows_vs_oa,
-                "    \\midrule",
-                f"    Micro Total & {n_oa_tot} & {n_lex_tot} & "
-                f"{tot_lo[0]} & {tot_lo[1]} & {tot_lo[2]} & "
-                f"{lo_p:.1f} & {lo_r:.1f} & {lo_f1:.1f} \\\\",
-                "    \\bottomrule",
-                "  \\end{tabular}",
-                "\\end{table}",
-            ]
-        )
-        args.latex_out.write_text(latex_text + "\n", encoding="utf-8")
-        print(f"\nWrote LaTeX tables to {args.latex_out}")
-        args.latex_out.write_text(latex_text + "\n", encoding="utf-8")
-        print(f"\nWrote LaTeX tables to {args.latex_out}")
+        [
+            "% Table 1: Per-SDG comparison against DiVA Author Labels",
+            "\\begin{table}[htbp]",
+            "  \\centering",
+            f"  \\caption{{Per-\\gls{{SDG}} comparison of OpenAlex ($\\text{{score}} \\ge {args.oa_threshold}$) and the dual-language lexical classifier ($\\ge \\num{{{args.min_hits}}}$~hits) against author-assigned \\glspl{{SDG}} in \\gls{{DiVA}} ($N = \\num{{{n_total}}}$).}}",
+            "  \\label{tab:diva_per_sdg_vs_author}",
+            "  \\begin{tabular}{@{}l *{3}{S[table-format=3.0]} *{6}{S[table-format=3.1]}@{}}",
+            "    \\toprule",
+            "    & \\multicolumn{3}{c}{Assigned Count} & \\multicolumn{3}{c}{OpenAlex vs.\\ Author (\\%)} & \\multicolumn{3}{c}{Lexical vs.\\ Author (\\%)} \\\\",
+            "    \\cmidrule(lr){2-4} \\cmidrule(lr){5-7} \\cmidrule(lr){8-10}",
+            "    {Goal} & {Auth} & {OA} & {Lex} & {P} & {R} & {$F_1$} & {P} & {R} & {$F_1$} \\\\",
+            "    \\midrule",
+            *latex_rows_vs_author,
+            "    \\midrule",
+            f"    Micro Total & {n_auth_tot} & {n_oa_tot} & {n_lex_tot} & "
+            f"{oa_p:.1f} & {oa_r:.1f} & {oa_f1:.1f} & "
+            f"{la_p:.1f} & {la_r:.1f} & {la_f1:.1f} \\\\",
+            "    \\bottomrule",
+            "  \\end{tabular}",
+            "\\end{table}",
+            "",
+            "% Table 2: Direct per-SDG agreement (Dual-Language Lexical vs. OpenAlex)",
+            "\\begin{table}[htbp]",
+            "  \\centering",
+            f"  \\caption{{Direct per-\\gls{{SDG}} agreement between the dual-language lexical classifier ($\\ge \\num{{{args.min_hits}}}$~hits) and OpenAlex ($\\text{{score}} \\ge {args.oa_threshold}$) across $N = \\num{{{n_total}}}$ matched \\gls{{DiVA}} records.}}",
+            "  \\label{tab:diva_per_sdg_lexical_vs_oa}",
+            "  \\begin{tabular}{@{}l *{5}{S[table-format=3.0]} *{3}{S[table-format=3.1]}@{}}",
+            "    \\toprule",
+            "    & \\multicolumn{2}{c}{Count} & \\multicolumn{3}{c}{Contingency} & \\multicolumn{3}{c}{Lexical vs.\\ OpenAlex (\\%)} \\\\",
+            "    \\cmidrule(lr){2-3} \\cmidrule(lr){4-6} \\cmidrule(lr){7-9}",
+            "    {Goal} & {OA} & {Lex} & {TP} & {FP} & {FN} & {P} & {R} & {$F_1$} \\\\",
+            "    \\midrule",
+            *latex_rows_vs_oa,
+            "    \\midrule",
+            f"    Micro Total & {n_oa_tot} & {n_lex_tot} & "
+            f"{tot_lo[0]} & {tot_lo[1]} & {tot_lo[2]} & "
+            f"{lo_p:.1f} & {lo_r:.1f} & {lo_f1:.1f} \\\\",
+            "    \\bottomrule",
+            "  \\end{tabular}",
+            "\\end{table}",
+        ]
+    )
+    args.latex_out.write_text(latex_text + "\n", encoding="utf-8")
+    print(f"\nWrote LaTeX tables to {args.latex_out}")
 
 
 if __name__ == "__main__":

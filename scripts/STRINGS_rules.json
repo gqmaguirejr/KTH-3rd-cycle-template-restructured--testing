@@ -10231,19 +10231,25 @@
       ]
     },
     {
-      "raw": "sustainab* near \"economic development\"",
+      "raw": "sustainab* AND (\"economic development\")",
       "clauses": [
-        [
-          "\\bsustainab\\*\\\\s\\+near\\\\s\\+\"economic\\\\s\\+development\\b"
-        ]
+	[
+           "\\bsustainab\\w*\\b"
+	],
+	[
+           "\\beconomic\\\\s\\+development\\b"
+	]
       ]
     },
     {
-      "raw": "sustainab* near \"economic growth\"",
+      "raw": "sustainab* AND (\"economic growth\")",
       "clauses": [
         [
-          "\\bsustainab\\*\\\\s\\+near\\\\s\\+\"economic\\\\s\\+growth\\b"
-        ]
+           "\\bsustainab\\w*\\b"
+	],
+	[
+           "\\beconomic\\\\s\\+growth\\b"
+	]
       ]
     },
     {
@@ -10352,6 +10358,77 @@
           "\\byouth\\\\s\\+labour\\\\s\\+market\\b"
         ]
       ]
+    },
+    {
+      "raw": "working conditions",
+      "clauses": [
+	[
+	   "\\bworking\\\\s\\+conditions?\\b"
+	]
+      ]
+    },
+    {
+      "raw": "workplace AND (\"safety\" OR \"health\" OR \"rights\" OR \"discrimination\" OR \"ergonomic*\")",
+      "clauses": [
+	[
+	   "\\bworkplaces?\\b"
+	],
+	[
+	   "\\bsafety\\b",
+	   "\\bhealth\\b",
+	   "\\brights\\b",
+	   "\\bdiscrimination\\b",
+	   "\\bergonomic\\w*\\b"
+	]
+      ]
+    },
+    {
+      "raw": "arbetsvillkor",
+      "clauses": [
+	[
+	   "\\banständiga\\\\s\\+arbetsvillkor\\b",
+	   "\\barbetsvillkor\\b"
+	]
+      ]
+    },
+    {
+	  "raw": "arbetsmiljö",
+	  "clauses": [
+	      [
+		  "\\barbetsmiljö\\w*\\b"
+	      ]
+	  ]
+    },
+    {
+	  "raw": "ungdomsarbetslöshet OR arbetslöshet",
+	  "clauses": [
+	      [
+		  "\\bungdomsarbetslöshet\\b",
+		  "\\barbetslöshet\\b"
+	      ]
+	  ]
+    },
+    {
+	  "raw": "ekonomisk tillväxt",
+	  "clauses": [
+	      [
+		  "\\bekonomisk\\\\s\\+tillväxt\\b"
+	      ]
+	  ]
+    },
+    {
+	  "raw": "arbetsmarknad AND (\"inkludering\" OR \"jämställd*\" OR \"unga\" OR \"etablering\")",
+	  "clauses": [
+	      [
+		  "\\barbetsmarknad\\w*\\b"
+	      ],
+	      [
+		  "\\binkludering\\b",
+		  "\\bjämställd\\w*\\b",
+		  "\\bunga\\b",
+		  "\\betablering\\b"
+	      ]
+	  ]
     }
   ],
   "9": [
