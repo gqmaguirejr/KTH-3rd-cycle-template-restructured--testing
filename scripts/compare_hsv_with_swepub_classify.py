@@ -231,7 +231,7 @@ SSIF_CODE_TO_STRINGS: dict[int, dict[str, str]] = {
     30223: {"eng": "Clinical Laboratory Medicine", "swe": "Klinisk laboratoriemedicin"},
     30224: {"eng": "General Medicine", "swe": "Allmänmedicin"},
     30225: {"eng": "Rheumatology", "swe": "Reumatologi"},
-    30226: {"eng": "Autoimmunity and Inflammation", "swe": "Autoimmunitet och inflamation"},
+    30226: {"eng": "Autoimmunity and Inflammation", "swe": "Autoimmunitet och inflammation"},
     30227: {"eng": "Internal Medicine", "swe": "Internmedicin"},
     30228: {"eng": "Urology", "swe": "Urologi"},
     30229: {"eng": "Nephrology", "swe": "Njurmedicin"},
@@ -371,29 +371,122 @@ SSIF_CODE_TO_STRINGS: dict[int, dict[str, str]] = {
     605: {"eng": "Other Humanities", "swe": "Annan humaniora och konst"},
     60502: {"eng": "Cultural Studies", "swe": "Kulturstudier"},
     60503: {"eng": "Ethnology", "swe": "Etnologi"},
-    60504: {"eng": "Interdisciplinary Studies in Humanities and Arts", "swe": "Tvärdiciplinära studier i humaniora och konst"},
+    60504: {"eng": "Interdisciplinary Studies in Humanities and Arts", "swe": "Tvärdisciplinära studier i humaniora och konst"},
     60599: {"eng": "Other Humanities not elsewhere specified", "swe": "Övrig annan humaniora"},
 }
 
+# --- Shared additions for both compare_hsv_with_swepub_classify.py and batch_compare_ssif_and_latex.py ---
 
-def _norm_label(text: str) -> str:
-    """Normalize whitespace, case, and ASCII/Unicode hyphens so variants like
-    'Nanotechnology' and 'Nano-technology' map identically."""
+DIVA_LABEL_ALIASES: dict[str, int] = {
+    "mathematics": 101,
+    "nanotechnology": 210,
+    "nano technology": 210,
+    "other medical sciences": 305,
+    "radiology nuclear medicine and medical imaging": 30208,
+    "computer vision and learning systems": 20208,
+    "teknik och teknologier": 2,
+}
+
+# Normative cross-references from SCB/UKÄ SSIF 2025 ("... aspects at XXXXX" / "Applications at XXXXX")
+SSIF_CROSS_REFERENCES: dict[int, set[int]] = {
+    10106: {30118, 50907},
+    30118: {10106},
+    50907: {10106},
+    10202: {50804},
+    10204: {50804},
+    50804: {10202, 10204},
+    10203: {10610, 30113},
+    10610: {10203, 30113},
+    30113: {10203, 10610},
+    10207: {20208},
+    20208: {10207},
+    10405: {30103},
+    30103: {10405},
+    10502: {40504, 50909},
+    40504: {10502, 50909},
+    50909: {10502, 40504},
+    10504: {20106},
+    20106: {10504},
+    10505: {20703},
+    20703: {10505},
+}
+
+# Selected "Här ingår / Including" scope notes from SCB/UKÄ SSIF 2025
+SSIF_SCOPE_NOTES: dict[int, dict[str, list[str]]] = {
+    10301: {
+        "eng": ["Particle and Field Physics", "Astroparticle Physics", "Nuclear Physics", "Accelerator Physics"],
+        "swe": ["fält- och partikelfysik", "astropartikelfysik", "kärnfysik", "acceleratorfysik"],
+    },
+    10302: {
+        "eng": ["Chemical Physics", "Quantum Optics"],
+        "swe": ["kemisk fysik", "kvantoptik"],
+    },
+    10304: {
+        "eng": ["Materials Physics", "Nano Physics"],
+        "swe": ["materialfysik", "nanofysik"],
+    },
+    10402: {
+        "eng": ["Surface- and Colloid Chemistry"],
+        "swe": ["yt- och kolloidkemi"],
+    },
+    10405: {
+        "eng": ["Medicinal Chemistry"],
+        "swe": ["läkemedelskemi"],
+    },
+    10407: {
+        "eng": ["Computational Chemistry"],
+        "swe": ["beräkningskemi"],
+    },
+    10599: {
+        "eng": ["Geographical Information Science"],
+        "swe": ["geografisk informationsvetenskap"],
+    },
+}
+
+
+def _norm_label(text: str, strip_parens: bool = True) -> str:
+    """Normalize whitespace, case, hyphens/dashes, punctuation, and optional
+    parenthetical qualifiers so SCB/UKÄ 2025 and DiVA export strings align."""
     s = text.strip().lower()
-    s = re.sub(r"[\\-\\u2010-\\u2015\\u2212]", "", s)
-    return re.sub(r"\\s+", " ", s)
+    if strip_parens:
+        s = re.sub(r"\s*\([^)]*\)", "", s)
+    # Fold ASCII hyphen-minus and Unicode dashes (U+2010..U+2015, U+2212)
+    s = re.sub(r"[\-\u2010-\u2015\u2212]", "", s)
+    # Remove commas/slashes that vary in legacy labels
+    s = re.sub(r"[,/]", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    # Normalize singular/plural 'system(s)' (e.g., 20208 'learning System' vs 'Learning Systems')
+    s = re.sub(r"\bsystems\b", "system", s)
+    return s
+
 
 def build_label_lookup() -> dict[str, int]:
-    """Build normalized lookup from both English and Swedish SSIF labels to codes."""
+    """Build normalized lookup from English/Swedish SSIF labels (both with and
+    without parenthetical qualifiers) plus explicit DiVA legacy aliases."""
     lookup: dict[str, int] = {}
     for code, langs in SSIF_CODE_TO_STRINGS.items():
         for lang_key in ("eng", "swe"):
             label = langs.get(lang_key)
             if label:
-                lookup[_norm_label(label)] = code
+                lookup[_norm_label(label, strip_parens=False)] = code
+                lookup[_norm_label(label, strip_parens=True)] = code
+    for alias, code in DIVA_LABEL_ALIASES.items():
+        lookup[_norm_label(alias, strip_parens=False)] = code
+        lookup[_norm_label(alias, strip_parens=True)] = code
     return lookup
 
 LABEL_TO_CODE = build_label_lookup()
+
+def find_xref_matches(gold_5: set[int], pred_5: set[int]) -> list[tuple[int, int]]:
+    """Return pairs (gold_code, pred_code) linked by an explicit SCB/UKÄ 2025
+    normative cross-reference when pred_code is not an exact match."""
+    matches: list[tuple[int, int]] = []
+    for g in sorted(gold_5):
+        xrefs = SSIF_CROSS_REFERENCES.get(g, set())
+        for p in sorted(pred_5 - gold_5):
+            if p in xrefs:
+                matches.append((g, p))
+    return matches
 
 def map_diva_ssif_labels(
     hsv_eng: list[str] | None,
