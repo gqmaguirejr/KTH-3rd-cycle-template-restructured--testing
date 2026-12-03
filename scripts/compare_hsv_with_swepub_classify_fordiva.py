@@ -374,6 +374,219 @@ SSIF_CODE_TO_STRINGS: dict[int, dict[str, str]] = {
     60599: {"eng": "Other Humanities not elsewhere specified", "swe": "Övrig annan humaniora"},
 }
 
+SSIF_RETIRED_CODES: dict[int, dict[str, Any]] = {
+    10209: {
+        "eng": "Computer Vision and Robotics (Autonomous Systems)",
+        "swe": "Datorseende och robotik (autonoma system)",
+        "retired": True,
+        "replaced_by": [10207, 20201, 20208],
+    },
+    10306: {
+        "eng": "Acoustics",
+        "swe": "Akustik",
+        "retired": True,
+        "replaced_by": [10399, 20301],
+    },
+    10602: {
+        "eng": "Biochemistry and Molecular Biology",
+        "swe": "Biokemi och molekylärbiologi",
+        "retired": True,
+        "replaced_by": [10408, 10616],
+    },
+    10603: {
+        "eng": "Pharmaceutical Sciences",
+        "swe": "Farmaceutiska vetenskaper",
+        "retired": True,
+        "replaced_by": [30101],
+    },
+    20108: {
+        "eng": "Municipal Engineering",
+        "swe": "Kommunalteknik",
+        "retired": True,
+        "replaced_by": [20104, 20107],
+    },
+    20303: {
+        "eng": "Machine Design",
+        "swe": "Maskinkonstruktion",
+        "retired": True,
+        "replaced_by": [20307, 20309, 20399],
+    },
+    20308: {
+        "eng": "Wood Technology",
+        "swe": "Träteknologi",
+        "retired": True,
+        "replaced_by": [20503, 40105],
+    },
+    20401: {
+        "eng": "Chemical Process Engineering",
+        "swe": "Kemisk processteknik",
+        "retired": True,
+        "replaced_by": [20405, 20406, 20499],
+    },
+    20404: {
+        "eng": "Corrosion Engineering",
+        "swe": "Korrosionsteknik",
+        "retired": True,
+        "replaced_by": [20402],
+    },
+    20701: {
+        "eng": "Environmental and Conservation Sciences",
+        "swe": "Miljö- och naturvårdsvetenskap",
+        "retired": True,
+        "replaced_by": [10502, 20707, 40504],
+    },
+    20706: {
+        "eng": "Geotechnical Engineering and Engineering Geology",
+        "swe": "Geoteknik och teknisk geologi",
+        "retired": True,
+        "replaced_by": [20106],
+    },
+    20907: {
+        "eng": "Biomaterials",
+        "swe": "Biomaterial",
+        "retired": True,
+        "replaced_by": [20903, 30403],
+    },
+    20908: {
+        "eng": "Bionanotechnology",
+        "swe": "Bionanoteknik",
+        "retired": True,
+        "replaced_by": [21005, 20999],
+    },
+    21001: {
+        "eng": "Nano-technology",
+        "swe": "Nanoteknik",
+        "retired": True,
+        "replaced_by": [210, 21002, 21003, 21004, 21005, 21099],
+    },
+    30210: {
+        "eng": "Otorhinolaryngology",
+        "swe": "Oto-rhino-laryngologi",
+        "retired": True,
+        "replaced_by": [30218],
+    },
+    30214: {
+        "eng": "Obstetrics, Gynecology and Reproductive Medicine",
+        "swe": "Obstetrik, gynekologi och reproduktionsmedicin",
+        "retired": True,
+        "replaced_by": [30220],
+    },
+    30302: {
+        "eng": "Social Medicine",
+        "swe": "Socialmedicin",
+        "retired": True,
+        "replaced_by": [30311],
+    },
+    40501: {
+        "eng": "Agricultural Economics and Management",
+        "swe": "Jordbruksekonomi och förvaltning",
+        "retired": True,
+        "replaced_by": [40506],
+    },
+    40503: {
+        "eng": "Rural Development",
+        "swe": "Landsbygdsutveckling",
+        "retired": True,
+        "replaced_by": [40506],
+    },
+    50303: {
+        "eng": "Subject Didactics",
+        "swe": "Ämnesdidaktik",
+        "retired": True,
+        "replaced_by": [50302],
+    },
+    50403: {
+        "eng": "Social Psychology",
+        "swe": "Socialpsykologi",
+        "retired": True,
+        "replaced_by": [50101, 50401],
+    },
+    50502: {
+        "eng": "Criminology",
+        "swe": "Kriminologi",
+        "retired": True,
+        "replaced_by": [50406],
+    },
+    50602: {
+        "eng": "Public Administration Studies",
+        "swe": "Studier av offentlig förvaltning",
+        "retired": True,
+        "replaced_by": [50905],
+    },
+    50603: {
+        "eng": "International Relations",
+        "swe": "Internationella relationer",
+        "retired": True,
+        "replaced_by": [50601, 50604],
+    },
+    50802: {
+        "eng": "Journalism",
+        "swe": "Journalistik",
+        "retired": True,
+        "replaced_by": [50801],
+    },
+    50803: {
+        "eng": "Information Systems, Social aspects",
+        "swe": "Systemvetenskap, informationssystem och informatik med samhällsvetenskaplig inriktning",
+        "retired": True,
+        "replaced_by": [50804],
+    },
+    50901: {
+        "eng": "Gender Studies",
+        "swe": "Genusstudier",
+        "retired": True,
+        "replaced_by": [50902],
+    },
+    60305: {
+        "eng": "Ethics",
+        "swe": "Etik",
+        "retired": True,
+        "replaced_by": [60302],
+    },
+    60401: {
+        "eng": "Art History",
+        "swe": "Konstvetenskap",
+        "retired": True,
+        "replaced_by": [60407],
+    },
+    60402: {
+        "eng": "Musicology",
+        "swe": "Musikvetenskap",
+        "retired": True,
+        "replaced_by": [60408],
+    },
+    60403: {
+        "eng": "Performing Art Studies",
+        "swe": "Teatervetenskap",
+        "retired": True,
+        "replaced_by": [60409],
+    },
+    60404: {
+        "eng": "Film Studies",
+        "swe": "Filmvetenskap",
+        "retired": True,
+        "replaced_by": [60410],
+    },
+    60405: {
+        "eng": "Architecture",
+        "swe": "Arkitektur",
+        "retired": True,
+        "replaced_by": [60415],
+    },
+    60406: {
+        "eng": "Design",
+        "swe": "Design",
+        "retired": True,
+        "replaced_by": [60416],
+    },
+    60501: {
+        "eng": "Cultural Studies",
+        "swe": "Kulturstudier",
+        "retired": True,
+        "replaced_by": [60502],
+    },
+}
+
 DIVA_LABEL_ALIASES: dict[str, int] = {
     "mathematics": 101,
     "nanotechnology": 210,
@@ -455,8 +668,8 @@ def _norm_label(text: str, strip_parens: bool = True) -> str:
 
 
 def build_label_lookup() -> dict[str, int]:
-    """Build normalized lookup from English/Swedish SSIF labels (both with and
-    without parenthetical qualifiers) plus explicit DiVA legacy aliases."""
+    """Build normalized lookup from active SSIF 2025 English/Swedish labels,
+    explicit DiVA legacy aliases, and retired pre-2025 SSIF labels (as fallback)."""
     lookup: dict[str, int] = {}
     for code, langs in SSIF_CODE_TO_STRINGS.items():
         for lang_key in ("eng", "swe"):
@@ -467,10 +680,40 @@ def build_label_lookup() -> dict[str, int]:
     for alias, code in DIVA_LABEL_ALIASES.items():
         lookup[_norm_label(alias, strip_parens=False)] = code
         lookup[_norm_label(alias, strip_parens=True)] = code
+    for code, info in SSIF_RETIRED_CODES.items():
+        for lang_key in ("eng", "swe"):
+            label = info.get(lang_key)
+            if label:
+                k_full = _norm_label(label, strip_parens=False)
+                k_stripped = _norm_label(label, strip_parens=True)
+                lookup.setdefault(k_full, code)
+                lookup.setdefault(k_stripped, code)
     return lookup
 
 
+def build_all_candidates_lookup() -> dict[str, list[int]]:
+    """Map normalized labels to all matching codes (active 2025 first, then retired pre-2025)
+    for 3-digit parent-context disambiguation."""
+    cand: dict[str, list[int]] = {}
+    for source in (SSIF_CODE_TO_STRINGS, SSIF_RETIRED_CODES):
+        for code, info in source.items():
+            for lang_key in ("eng", "swe"):
+                label = info.get(lang_key)
+                if label:
+                    for k in (_norm_label(label, strip_parens=False), _norm_label(label, strip_parens=True)):
+                        lst = cand.setdefault(k, [])
+                        if code not in lst:
+                            lst.append(code)
+    for alias, code in DIVA_LABEL_ALIASES.items():
+        for k in (_norm_label(alias, strip_parens=False), _norm_label(alias, strip_parens=True)):
+            lst = cand.setdefault(k, [])
+            if code not in lst:
+                lst.insert(0, code)
+    return cand
+
+
 LABEL_TO_CODE = build_label_lookup()
+LABEL_TO_ALL_CODES = build_all_candidates_lookup()
 
 
 def _flatten_subject_items(raw_val: Any) -> list[str]:
@@ -616,6 +859,34 @@ def map_diva_ssif_labels(
                     swe_fallbacks.append(f"<extra swe> -> {swe_s} ({c})")
             unmatched = still_unmatched
 
+    # Disambiguate 5-digit codes whose text label moved 3-digit branch in SSIF 2025
+    # (e.g., 106 Biological Sciences + "Pharmaceutical Sciences" -> retired 10603 instead of 30101)
+    present_l3 = {c for c in codes if 100 <= c < 1000}
+    if present_l3:
+        reconciled: list[int] = []
+        for idx, s in enumerate(eng_list):
+            c = LABEL_TO_CODE.get(_norm_label(s, strip_parens=False)) or LABEL_TO_CODE.get(
+                _norm_label(s, strip_parens=True)
+            )
+            if c is not None and c >= 10000 and (c // 100) not in present_l3:
+                cands = LABEL_TO_ALL_CODES.get(_norm_label(s, strip_parens=False)) or LABEL_TO_ALL_CODES.get(
+                    _norm_label(s, strip_parens=True)
+                ) or []
+                alt = next((cand_c for cand_c in cands if cand_c >= 10000 and (cand_c // 100) in present_l3), None)
+                if alt is not None:
+                    reconciled.append(alt)
+                    continue
+        if reconciled:
+            # Replace misplaced 5-digit codes with their parent-matched retired equivalents
+            reconciled_parents = {alt // 100 for alt in reconciled}
+            codes = [
+                c for c in codes
+                if not (c >= 10000 and (c // 100) not in present_l3 and any(
+                    alt in (LABEL_TO_ALL_CODES.get(_norm_label(SSIF_CODE_TO_STRINGS.get(c, {}).get("eng", "")), []))
+                    for alt in reconciled
+                ))
+            ] + reconciled
+
     return sorted(set(codes)), unmatched, swe_fallbacks
 
 
@@ -744,8 +1015,29 @@ def codes_at_level(codes: list[int], level: int) -> set[int]:
 
 
 def fmt_code(code: int) -> str:
-    eng = SSIF_CODE_TO_STRINGS.get(code, {}).get("eng", "Unknown")
-    return f"{code} ({eng})"
+    if code in SSIF_CODE_TO_STRINGS:
+        return f"{code} ({SSIF_CODE_TO_STRINGS[code]['eng']})"
+    if code in SSIF_RETIRED_CODES:
+        return f"{code} ({SSIF_RETIRED_CODES[code]['eng']} [RETIRED])"
+    return f"{code} (Unknown)"
+
+
+def detect_retired_codes(codes: set[int] | list[int]) -> list[dict[str, Any]]:
+    """Return metadata records for any retired pre-2025 SSIF codes present."""
+    flagged: list[dict[str, Any]] = []
+    for c in sorted(set(codes)):
+        if c in SSIF_RETIRED_CODES:
+            info = SSIF_RETIRED_CODES[c]
+            flagged.append(
+                {
+                    "code": c,
+                    "eng": info["eng"],
+                    "swe": info["swe"],
+                    "retired": True,
+                    "replaced_by": info["replaced_by"],
+                }
+            )
+    return flagged
 
 
 def find_xref_matches(gold_5: set[int], pred_5: set[int]) -> list[tuple[int, int]]:
@@ -792,6 +1084,8 @@ def compare_record(rec: dict[str, Any], classes: int = 5, delay: float = 0.0) ->
             pred_3_from_5.add(int(broader["code"]))
 
     xref_5 = find_xref_matches(gold_5, set(pred_5.keys()))
+    retired_author = detect_retired_codes(gold_all_codes)
+    retired_api = detect_retired_codes(set(pred_5.keys()) | set(pred_3_direct.keys()))
     scope_hints = {
         c: SSIF_SCOPE_NOTES[c]["eng"]
         for c in sorted(set(pred_5.keys()) | gold_5)
@@ -807,6 +1101,8 @@ def compare_record(rec: dict[str, Any], classes: int = 5, delay: float = 0.0) ->
         "hsv_swe": rec.get("hsv_swe") or [],
         "swe_fallbacks": swe_fallbacks,
         "unmatched_labels": unmatched_labels,
+        "retired_author": retired_author,
+        "retired_api": retired_api,
         "gold_1": sorted(gold_1),
         "gold_3": sorted(gold_3),
         "gold_5": sorted(gold_5),
@@ -884,6 +1180,12 @@ def main() -> None:
             print(f"Fallback : {res['swe_fallbacks']}")
         if res["unmatched_labels"]:
             print(f"Unmapped : {res['unmatched_labels']}")
+        for item in res["retired_author"]:
+            repl = ", ".join(fmt_code(r_c) for r_c in item["replaced_by"])
+            print(f"Retired  : Author used pre-2025 code {item['code']} ({item['eng']}) -> SSIF 2025: [{repl}]")
+        for item in res["retired_api"]:
+            repl = ", ".join(fmt_code(r_c) for r_c in item["replaced_by"])
+            print(f"Retired  : Swepub API returned pre-2025 code {item['code']} ({item['eng']}) -> SSIF 2025: [{repl}]")
 
         print("\n[3-Digit SSIF Comparison]")
         print("  Author (SSIF)  :", [fmt_code(c) for c in res["gold_3"]])

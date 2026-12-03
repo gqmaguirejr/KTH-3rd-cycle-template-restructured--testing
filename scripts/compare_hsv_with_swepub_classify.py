@@ -3,16 +3,15 @@
 """
 compare_hsv_with_swepub_classify.py
 
-Reads a DiVA JSON file (supporting single JSON objects, JSON arrays, or
-concatenated JSON records), maps the English SSIF/HSV subject labels in
-`hsv_eng` to numeric SSIF codes (1-, 3-, and 5-digit), queries the Swepub
-Classify API (`https://bibliometri.swepub.kb.se/api/v2/classify/`), and
-compares the recorded `hsv_eng` SSIFs against the API suggestions at both
-3-digit and 5-digit levels (or a requested level).
+Reads a DiVA JSON file (e.g., t_112.json) OR a fordiva JSON file (e.g., fordiva.json
+containing `"National Subject Categories"`), maps the author's SSIF/HSV subject
+assignments (supporting numeric codes, English/Swedish labels, hyphen/parenthesis/plural
+normalization, legacy aliases, and `hsv_swe` fallback) to numeric SSIF codes (1-, 3-,
+and 5-digit), queries the Swepub Classify API v2
+(`https://bibliometri.swepub.kb.se/api/v2/classify/`), and compares the recorded
+assignments against the API suggestions at both 3-digit and 5-digit levels (including
+SCB/UKÄ 2025 cross-reference-aware matching and scope-note diagnostics).
 """
-# Use plain string concatenation rather than f-strings for the outer script templates
-# so brace escaping inside generated f-strings never collides.
-
 
 from __future__ import annotations
 
@@ -375,7 +374,218 @@ SSIF_CODE_TO_STRINGS: dict[int, dict[str, str]] = {
     60599: {"eng": "Other Humanities not elsewhere specified", "swe": "Övrig annan humaniora"},
 }
 
-# --- Shared additions for both compare_hsv_with_swepub_classify.py and batch_compare_ssif_and_latex.py ---
+SSIF_RETIRED_CODES: dict[int, dict[str, Any]] = {
+    10209: {
+        "eng": "Computer Vision and Robotics (Autonomous Systems)",
+        "swe": "Datorseende och robotik (autonoma system)",
+        "retired": True,
+        "replaced_by": [10207, 20201, 20208],
+    },
+    10306: {
+        "eng": "Acoustics",
+        "swe": "Akustik",
+        "retired": True,
+        "replaced_by": [10399, 20301],
+    },
+    10602: {
+        "eng": "Biochemistry and Molecular Biology",
+        "swe": "Biokemi och molekylärbiologi",
+        "retired": True,
+        "replaced_by": [10408, 10616],
+    },
+    10603: {
+        "eng": "Pharmaceutical Sciences",
+        "swe": "Farmaceutiska vetenskaper",
+        "retired": True,
+        "replaced_by": [30101],
+    },
+    20108: {
+        "eng": "Municipal Engineering",
+        "swe": "Kommunalteknik",
+        "retired": True,
+        "replaced_by": [20104, 20107],
+    },
+    20303: {
+        "eng": "Machine Design",
+        "swe": "Maskinkonstruktion",
+        "retired": True,
+        "replaced_by": [20307, 20309, 20399],
+    },
+    20308: {
+        "eng": "Wood Technology",
+        "swe": "Träteknologi",
+        "retired": True,
+        "replaced_by": [20503, 40105],
+    },
+    20401: {
+        "eng": "Chemical Process Engineering",
+        "swe": "Kemisk processteknik",
+        "retired": True,
+        "replaced_by": [20405, 20406, 20499],
+    },
+    20404: {
+        "eng": "Corrosion Engineering",
+        "swe": "Korrosionsteknik",
+        "retired": True,
+        "replaced_by": [20402],
+    },
+    20701: {
+        "eng": "Environmental and Conservation Sciences",
+        "swe": "Miljö- och naturvårdsvetenskap",
+        "retired": True,
+        "replaced_by": [10502, 20707, 40504],
+    },
+    20706: {
+        "eng": "Geotechnical Engineering and Engineering Geology",
+        "swe": "Geoteknik och teknisk geologi",
+        "retired": True,
+        "replaced_by": [20106],
+    },
+    20907: {
+        "eng": "Biomaterials",
+        "swe": "Biomaterial",
+        "retired": True,
+        "replaced_by": [20903, 30403],
+    },
+    20908: {
+        "eng": "Bionanotechnology",
+        "swe": "Bionanoteknik",
+        "retired": True,
+        "replaced_by": [21005, 20999],
+    },
+    21001: {
+        "eng": "Nano-technology",
+        "swe": "Nanoteknik",
+        "retired": True,
+        "replaced_by": [210, 21002, 21003, 21004, 21005, 21099],
+    },
+    30210: {
+        "eng": "Otorhinolaryngology",
+        "swe": "Oto-rhino-laryngologi",
+        "retired": True,
+        "replaced_by": [30218],
+    },
+    30214: {
+        "eng": "Obstetrics, Gynecology and Reproductive Medicine",
+        "swe": "Obstetrik, gynekologi och reproduktionsmedicin",
+        "retired": True,
+        "replaced_by": [30220],
+    },
+    30302: {
+        "eng": "Social Medicine",
+        "swe": "Socialmedicin",
+        "retired": True,
+        "replaced_by": [30311],
+    },
+    40501: {
+        "eng": "Agricultural Economics and Management",
+        "swe": "Jordbruksekonomi och förvaltning",
+        "retired": True,
+        "replaced_by": [40506],
+    },
+    40503: {
+        "eng": "Rural Development",
+        "swe": "Landsbygdsutveckling",
+        "retired": True,
+        "replaced_by": [40506],
+    },
+    50303: {
+        "eng": "Subject Didactics",
+        "swe": "Ämnesdidaktik",
+        "retired": True,
+        "replaced_by": [50302],
+    },
+    50403: {
+        "eng": "Social Psychology",
+        "swe": "Socialpsykologi",
+        "retired": True,
+        "replaced_by": [50101, 50401],
+    },
+    50502: {
+        "eng": "Criminology",
+        "swe": "Kriminologi",
+        "retired": True,
+        "replaced_by": [50406],
+    },
+    50602: {
+        "eng": "Public Administration Studies",
+        "swe": "Studier av offentlig förvaltning",
+        "retired": True,
+        "replaced_by": [50905],
+    },
+    50603: {
+        "eng": "International Relations",
+        "swe": "Internationella relationer",
+        "retired": True,
+        "replaced_by": [50601, 50604],
+    },
+    50802: {
+        "eng": "Journalism",
+        "swe": "Journalistik",
+        "retired": True,
+        "replaced_by": [50801],
+    },
+    50803: {
+        "eng": "Information Systems, Social aspects",
+        "swe": "Systemvetenskap, informationssystem och informatik med samhällsvetenskaplig inriktning",
+        "retired": True,
+        "replaced_by": [50804],
+    },
+    50901: {
+        "eng": "Gender Studies",
+        "swe": "Genusstudier",
+        "retired": True,
+        "replaced_by": [50902],
+    },
+    60305: {
+        "eng": "Ethics",
+        "swe": "Etik",
+        "retired": True,
+        "replaced_by": [60302],
+    },
+    60401: {
+        "eng": "Art History",
+        "swe": "Konstvetenskap",
+        "retired": True,
+        "replaced_by": [60407],
+    },
+    60402: {
+        "eng": "Musicology",
+        "swe": "Musikvetenskap",
+        "retired": True,
+        "replaced_by": [60408],
+    },
+    60403: {
+        "eng": "Performing Art Studies",
+        "swe": "Teatervetenskap",
+        "retired": True,
+        "replaced_by": [60409],
+    },
+    60404: {
+        "eng": "Film Studies",
+        "swe": "Filmvetenskap",
+        "retired": True,
+        "replaced_by": [60410],
+    },
+    60405: {
+        "eng": "Architecture",
+        "swe": "Arkitektur",
+        "retired": True,
+        "replaced_by": [60415],
+    },
+    60406: {
+        "eng": "Design",
+        "swe": "Design",
+        "retired": True,
+        "replaced_by": [60416],
+    },
+    60501: {
+        "eng": "Cultural Studies",
+        "swe": "Kulturstudier",
+        "retired": True,
+        "replaced_by": [60502],
+    },
+}
 
 DIVA_LABEL_ALIASES: dict[str, int] = {
     "mathematics": 101,
@@ -446,23 +656,20 @@ SSIF_SCOPE_NOTES: dict[int, dict[str, list[str]]] = {
 
 def _norm_label(text: str, strip_parens: bool = True) -> str:
     """Normalize whitespace, case, hyphens/dashes, punctuation, and optional
-    parenthetical qualifiers so SCB/UKÄ 2025 and DiVA export strings align."""
+    parenthetical qualifiers so SCB/UKÄ 2025, DiVA, and fordiva strings align."""
     s = text.strip().lower()
     if strip_parens:
         s = re.sub(r"\s*\([^)]*\)", "", s)
-    # Fold ASCII hyphen-minus and Unicode dashes (U+2010..U+2015, U+2212)
     s = re.sub(r"[\-\u2010-\u2015\u2212]", "", s)
-    # Remove commas/slashes that vary in legacy labels
     s = re.sub(r"[,/]", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
-    # Normalize singular/plural 'system(s)' (e.g., 20208 'learning System' vs 'Learning Systems')
     s = re.sub(r"\bsystems\b", "system", s)
     return s
 
 
 def build_label_lookup() -> dict[str, int]:
-    """Build normalized lookup from English/Swedish SSIF labels (both with and
-    without parenthetical qualifiers) plus explicit DiVA legacy aliases."""
+    """Build normalized lookup from active SSIF 2025 English/Swedish labels,
+    explicit DiVA legacy aliases, and retired pre-2025 SSIF labels (as fallback)."""
     lookup: dict[str, int] = {}
     for code, langs in SSIF_CODE_TO_STRINGS.items():
         for lang_key in ("eng", "swe"):
@@ -473,54 +680,141 @@ def build_label_lookup() -> dict[str, int]:
     for alias, code in DIVA_LABEL_ALIASES.items():
         lookup[_norm_label(alias, strip_parens=False)] = code
         lookup[_norm_label(alias, strip_parens=True)] = code
+    for code, info in SSIF_RETIRED_CODES.items():
+        for lang_key in ("eng", "swe"):
+            label = info.get(lang_key)
+            if label:
+                k_full = _norm_label(label, strip_parens=False)
+                k_stripped = _norm_label(label, strip_parens=True)
+                lookup.setdefault(k_full, code)
+                lookup.setdefault(k_stripped, code)
     return lookup
 
+
+def build_all_candidates_lookup() -> dict[str, list[int]]:
+    """Map normalized labels to all matching codes (active 2025 first, then retired pre-2025)
+    for 3-digit parent-context disambiguation."""
+    cand: dict[str, list[int]] = {}
+    for source in (SSIF_CODE_TO_STRINGS, SSIF_RETIRED_CODES):
+        for code, info in source.items():
+            for lang_key in ("eng", "swe"):
+                label = info.get(lang_key)
+                if label:
+                    for k in (_norm_label(label, strip_parens=False), _norm_label(label, strip_parens=True)):
+                        lst = cand.setdefault(k, [])
+                        if code not in lst:
+                            lst.append(code)
+    for alias, code in DIVA_LABEL_ALIASES.items():
+        for k in (_norm_label(alias, strip_parens=False), _norm_label(alias, strip_parens=True)):
+            lst = cand.setdefault(k, [])
+            if code not in lst:
+                lst.insert(0, code)
+    return cand
+
+
 LABEL_TO_CODE = build_label_lookup()
+LABEL_TO_ALL_CODES = build_all_candidates_lookup()
 
-def find_xref_matches(gold_5: set[int], pred_5: set[int]) -> list[tuple[int, int]]:
-    """Return pairs (gold_code, pred_code) linked by an explicit SCB/UKÄ 2025
-    normative cross-reference when pred_code is not an exact match."""
-    matches: list[tuple[int, int]] = []
-    for g in sorted(gold_5):
-        xrefs = SSIF_CROSS_REFERENCES.get(g, set())
-        for p in sorted(pred_5 - gold_5):
-            if p in xrefs:
-                matches.append((g, p))
-    return matches
 
-def map_diva_ssif_labels(
-    hsv_eng: list[str] | None,
-    hsv_swe: list[str] | None = None,
-) -> tuple[list[int], list[str], list[str]]:
-    """Map English HSV/SSIF strings (with hyphen-folded normalization and fallback
-    to `hsv_swe`) to numeric SSIF codes.
+def _flatten_subject_items(raw_val: Any) -> list[str]:
+    """Flatten strings, lists, or dicts (such as fordiva `"National Subject Categories"`)
+    into a flat list of candidate subject strings/codes."""
+    if raw_val is None:
+        return []
+    if isinstance(raw_val, (int, float)):
+        return [str(int(raw_val))]
+    if isinstance(raw_val, str):
+        s = raw_val.strip()
+        if not s:
+            return []
+        # Split comma/semicolon/newline-separated numeric code lists such as "10201, 10206"
+        if re.fullmatch(r"\s*\d{1,5}(?:\s*[,;\n]+\s*\d{1,5})+\s*", s):
+            return [p.strip() for p in re.split(r"[,;\n]+", s) if p.strip()]
+        # Split on semicolons or newlines (preserving commas inside official SSIF labels)
+        if ";" in s or "\n" in s:
+            return [p.strip() for p in re.split(r"[;\n]+", s) if p.strip()]
+        return [s]
+    if isinstance(raw_val, list):
+        out: list[str] = []
+        for item in raw_val:
+            out.extend(_flatten_subject_items(item))
+        return out
+    if isinstance(raw_val, dict):
+        # Handle dict structures like {"code": "10201", "eng": "...", "swe": "..."} or {"eng": [...], "swe": [...]}
+        if "code" in raw_val and raw_val["code"]:
+            return [str(raw_val["code"]).strip()]
+        for k in ("eng", "en", "English", "swe", "sv", "Swedish", "label", "name", "value"):
+            if k in raw_val and raw_val[k]:
+                return _flatten_subject_items(raw_val[k])
+        out = []
+        for v in raw_val.values():
+            out.extend(_flatten_subject_items(v))
+        return out
+    return [str(raw_val).strip()]
+
+
+def extract_author_ssif_inputs(rec: dict[str, Any]) -> tuple[list[str], list[str], str]:
+    """Extract author SSIF/HSV subject lists from either DiVA JSON (`hsv_eng`/`hsv_swe`)
+    or fordiva JSON (`"National Subject Categories"`).
 
     Returns:
-        (matched_codes, unmatched_eng_labels, fallback_swe_resolutions)
+        (primary_labels, fallback_swe_labels, source_field_label)
+    """
+    if "National Subject Categories" in rec and rec["National Subject Categories"] is not None:
+        nsc = rec["National Subject Categories"]
+        if isinstance(nsc, dict) and any(k in nsc for k in ("eng", "en", "swe", "sv")):
+            eng_part = _flatten_subject_items(nsc.get("eng") or nsc.get("en"))
+            swe_part = _flatten_subject_items(nsc.get("swe") or nsc.get("sv"))
+            if eng_part:
+                return eng_part, swe_part, "National Subject Categories"
+            return swe_part, [], "National Subject Categories"
+        items = _flatten_subject_items(nsc)
+        return items, [], "National Subject Categories"
+
+    hsv_eng = _flatten_subject_items(rec.get("hsv_eng"))
+    hsv_swe = _flatten_subject_items(rec.get("hsv_swe"))
+    if hsv_eng or hsv_swe:
+        return hsv_eng, hsv_swe, "hsv_eng"
+
+    return [], [], "none"
+
+
+def map_diva_ssif_labels(
+    primary_labels: list[str] | None,
+    fallback_swe_labels: list[str] | None = None,
+) -> tuple[list[int], list[str], list[str]]:
+    """Map HSV/SSIF strings or numeric codes (with hyphen/parenthesis/plural
+    normalization, legacy aliases, and fallback to `hsv_swe`) to numeric SSIF codes.
+
+    Returns:
+        (matched_codes, unmatched_labels, fallback_swe_resolutions)
     """
     codes: list[int] = []
     unmatched: list[str] = []
     swe_fallbacks: list[str] = []
 
-    eng_list = [str(x).strip() for x in (hsv_eng or []) if x and str(x).strip()]
-    swe_list = [str(x).strip() for x in (hsv_swe or []) if x and str(x).strip()]
+    eng_list = [str(x).strip() for x in (primary_labels or []) if x and str(x).strip()]
+    swe_list = [str(x).strip() for x in (fallback_swe_labels or []) if x and str(x).strip()]
 
-    # First pass: map all hsv_eng entries (supporting optional leading numeric codes + hyphen folding)
     for idx, s in enumerate(eng_list):
-        m = re.match(r"^(\\d{1,5})\\b", s)
+        # Support leading or trailing numeric codes, e.g. "10201 Computer Sciences" or "Computer Sciences (10201)"
+        m = re.match(r"^(\d{1,5})\b", s) or re.search(r"\((\d{1,5})\)\s*$", s)
         if m:
             codes.append(int(m.group(1)))
             continue
-        code = LABEL_TO_CODE.get(_norm_label(s))
+        code = LABEL_TO_CODE.get(_norm_label(s, strip_parens=False)) or LABEL_TO_CODE.get(
+            _norm_label(s, strip_parens=True)
+        )
         if code is not None:
             codes.append(code)
             continue
 
-        # Positional fallback to hsv_swe[idx] if aligned in length
         resolved = False
         if idx < len(swe_list):
             swe_s = swe_list[idx]
-            swe_code = LABEL_TO_CODE.get(_norm_label(swe_s))
+            swe_code = LABEL_TO_CODE.get(_norm_label(swe_s, strip_parens=False)) or LABEL_TO_CODE.get(
+                _norm_label(swe_s, strip_parens=True)
+            )
             if swe_code is not None:
                 codes.append(swe_code)
                 swe_fallbacks.append(f"{s} -> {swe_s} ({swe_code})")
@@ -529,23 +823,24 @@ def map_diva_ssif_labels(
         if not resolved:
             unmatched.append(s)
 
-    # Second pass: resolve any remaining unmatched entries or unrepresented hsv_swe entries
     if swe_list and (unmatched or not eng_list):
         still_unmatched: list[str] = []
         swe_codes_available: list[tuple[str, int]] = []
         for swe_s in swe_list:
-            m = re.match(r"^(\\d{1,5})\\b", swe_s)
+            m = re.match(r"^(\d{1,5})\b", swe_s) or re.search(r"\((\d{1,5})\)\s*$", swe_s)
             if m:
                 swe_codes_available.append((swe_s, int(m.group(1))))
             else:
-                c = LABEL_TO_CODE.get(_norm_label(swe_s))
+                c = LABEL_TO_CODE.get(_norm_label(swe_s, strip_parens=False)) or LABEL_TO_CODE.get(
+                    _norm_label(swe_s, strip_parens=True)
+                )
                 if c is not None:
                     swe_codes_available.append((swe_s, c))
 
         if not eng_list:
             for swe_s, c in swe_codes_available:
                 codes.append(c)
-                swe_fallbacks.append(f"<empty hsv_eng> -> {swe_s} ({c})")
+                swe_fallbacks.append(f"<empty primary> -> {swe_s} ({c})")
         else:
             existing_set = set(codes)
             unmapped_swe = [(swe_s, c) for swe_s, c in swe_codes_available if c not in existing_set]
@@ -561,10 +856,39 @@ def map_diva_ssif_labels(
                 if c not in existing_set:
                     codes.append(c)
                     existing_set.add(c)
-                    swe_fallbacks.append(f"<extra hsv_swe> -> {swe_s} ({c})")
+                    swe_fallbacks.append(f"<extra swe> -> {swe_s} ({c})")
             unmatched = still_unmatched
 
+    # Disambiguate 5-digit codes whose text label moved 3-digit branch in SSIF 2025
+    # (e.g., 106 Biological Sciences + "Pharmaceutical Sciences" -> retired 10603 instead of 30101)
+    present_l3 = {c for c in codes if 100 <= c < 1000}
+    if present_l3:
+        reconciled: list[int] = []
+        for idx, s in enumerate(eng_list):
+            c = LABEL_TO_CODE.get(_norm_label(s, strip_parens=False)) or LABEL_TO_CODE.get(
+                _norm_label(s, strip_parens=True)
+            )
+            if c is not None and c >= 10000 and (c // 100) not in present_l3:
+                cands = LABEL_TO_ALL_CODES.get(_norm_label(s, strip_parens=False)) or LABEL_TO_ALL_CODES.get(
+                    _norm_label(s, strip_parens=True)
+                ) or []
+                alt = next((cand_c for cand_c in cands if cand_c >= 10000 and (cand_c // 100) in present_l3), None)
+                if alt is not None:
+                    reconciled.append(alt)
+                    continue
+        if reconciled:
+            # Replace misplaced 5-digit codes with their parent-matched retired equivalents
+            reconciled_parents = {alt // 100 for alt in reconciled}
+            codes = [
+                c for c in codes
+                if not (c >= 10000 and (c // 100) not in present_l3 and any(
+                    alt in (LABEL_TO_ALL_CODES.get(_norm_label(SSIF_CODE_TO_STRINGS.get(c, {}).get("eng", "")), []))
+                    for alt in reconciled
+                ))
+            ] + reconciled
+
     return sorted(set(codes)), unmatched, swe_fallbacks
+
 
 def load_records(path: Path) -> list[dict[str, Any]]:
     """Load a single JSON object, JSON array, or stream of concatenated JSON objects."""
@@ -585,11 +909,24 @@ def load_records(path: Path) -> list[dict[str, Any]]:
     return records
 
 
+def extract_record_id(rec: dict[str, Any]) -> str:
+    for key in ("divaID", "id", "ID", "pid", "PID", "fordivaID", "uuid"):
+        if rec.get(key):
+            return str(rec[key]).strip()
+    return "<unknown>"
+
+
 def extract_title(rec: dict[str, Any]) -> str:
-    title_obj = rec.get("Title", {})
+    title_obj = rec.get("Title") if "Title" in rec else rec.get("title")
     if isinstance(title_obj, dict):
-        main_t = (title_obj.get("Main title") or "").strip()
-        sub_t = (title_obj.get("Subtitle") or "").strip()
+        main_t = (
+            title_obj.get("Main title")
+            or title_obj.get("main_title")
+            or title_obj.get("eng")
+            or title_obj.get("en")
+            or ""
+        ).strip()
+        sub_t = (title_obj.get("Subtitle") or title_obj.get("subtitle") or "").strip()
         return f"{main_t}: {sub_t}" if (main_t and sub_t) else main_t
     if isinstance(title_obj, str):
         return title_obj.strip()
@@ -597,28 +934,35 @@ def extract_title(rec: dict[str, Any]) -> str:
 
 
 def extract_abstract(rec: dict[str, Any], prefer_lang: str = "eng") -> str:
-    abstracts = rec.get("abstracts")
-    if isinstance(abstracts, dict):
-        if abstracts.get(prefer_lang):
-            return str(abstracts[prefer_lang]).strip()
-        for val in abstracts.values():
-            if val:
-                return str(val).strip()
+    for field in ("abstracts", "Abstracts", "abstract", "Abstract"):
+        abstracts = rec.get(field)
+        if isinstance(abstracts, dict):
+            if abstracts.get(prefer_lang):
+                return str(abstracts[prefer_lang]).strip()
+            for val in abstracts.values():
+                if val:
+                    return str(val).strip()
+        if isinstance(abstracts, str) and abstracts.strip():
+            return abstracts.strip()
     if rec.get(prefer_lang):
         return str(rec[prefer_lang]).strip()
     return ""
 
 
 def extract_keywords(rec: dict[str, Any], prefer_lang: str = "eng") -> str:
-    kw = rec.get("keywords")
-    if isinstance(kw, dict):
-        if kw.get(prefer_lang):
-            return str(kw[prefer_lang]).strip()
-        for val in kw.values():
-            if val:
-                return str(val).strip()
-    if isinstance(kw, str):
-        return kw.strip()
+    for field in ("keywords", "Keywords"):
+        kw = rec.get(field)
+        if isinstance(kw, dict):
+            if kw.get(prefer_lang):
+                val = kw[prefer_lang]
+                return ", ".join(str(x).strip() for x in val) if isinstance(val, list) else str(val).strip()
+            for val in kw.values():
+                if val:
+                    return ", ".join(str(x).strip() for x in val) if isinstance(val, list) else str(val).strip()
+        if isinstance(kw, list):
+            return ", ".join(str(x).strip() for x in kw if x)
+        if isinstance(kw, str) and kw.strip():
+            return kw.strip()
     return ""
 
 
@@ -671,19 +1015,53 @@ def codes_at_level(codes: list[int], level: int) -> set[int]:
 
 
 def fmt_code(code: int) -> str:
-    eng = SSIF_CODE_TO_STRINGS.get(code, {}).get("eng", "Unknown")
-    return f"{code} ({eng})"
+    if code in SSIF_CODE_TO_STRINGS:
+        return f"{code} ({SSIF_CODE_TO_STRINGS[code]['eng']})"
+    if code in SSIF_RETIRED_CODES:
+        return f"{code} ({SSIF_RETIRED_CODES[code]['eng']} [RETIRED])"
+    return f"{code} (Unknown)"
+
+
+def detect_retired_codes(codes: set[int] | list[int]) -> list[dict[str, Any]]:
+    """Return metadata records for any retired pre-2025 SSIF codes present."""
+    flagged: list[dict[str, Any]] = []
+    for c in sorted(set(codes)):
+        if c in SSIF_RETIRED_CODES:
+            info = SSIF_RETIRED_CODES[c]
+            flagged.append(
+                {
+                    "code": c,
+                    "eng": info["eng"],
+                    "swe": info["swe"],
+                    "retired": True,
+                    "replaced_by": info["replaced_by"],
+                }
+            )
+    return flagged
+
+
+def find_xref_matches(gold_5: set[int], pred_5: set[int]) -> list[tuple[int, int]]:
+    """Return pairs (gold_code, pred_code) linked by an explicit SCB/UKÄ 2025
+    normative cross-reference when pred_code is not an exact match."""
+    matches: list[tuple[int, int]] = []
+    for g in sorted(gold_5):
+        xrefs = SSIF_CROSS_REFERENCES.get(g, set())
+        for p in sorted(pred_5 - gold_5):
+            if p in xrefs:
+                matches.append((g, p))
+    return matches
 
 
 def compare_record(rec: dict[str, Any], classes: int = 5, delay: float = 0.0) -> dict[str, Any]:
-    diva_id = rec.get("divaID", "<unknown>")
+    record_id = extract_record_id(rec)
     title = extract_title(rec)
     abstract = extract_abstract(rec, prefer_lang="eng")
     keywords = extract_keywords(rec, prefer_lang="eng")
-    hsv_eng = rec.get("hsv_eng") or []
-    hsv_swe = rec.get("hsv_swe") or []
+    primary_labels, fallback_swe_labels, source_field = extract_author_ssif_inputs(rec)
 
-    gold_all_codes, unmatched_labels, swe_fallbacks = map_diva_ssif_labels(hsv_eng, hsv_swe)
+    gold_all_codes, unmatched_labels, swe_fallbacks = map_diva_ssif_labels(
+        primary_labels, fallback_swe_labels
+    )
     gold_5 = codes_at_level(gold_all_codes, 5)
     gold_3 = codes_at_level(gold_all_codes, 3)
     gold_1 = codes_at_level(gold_all_codes, 1)
@@ -705,13 +1083,26 @@ def compare_record(rec: dict[str, Any], classes: int = 5, delay: float = 0.0) ->
         if isinstance(broader, dict) and broader.get("code"):
             pred_3_from_5.add(int(broader["code"]))
 
+    xref_5 = find_xref_matches(gold_5, set(pred_5.keys()))
+    retired_author = detect_retired_codes(gold_all_codes)
+    retired_api = detect_retired_codes(set(pred_5.keys()) | set(pred_3_direct.keys()))
+    scope_hints = {
+        c: SSIF_SCOPE_NOTES[c]["eng"]
+        for c in sorted(set(pred_5.keys()) | gold_5)
+        if c in SSIF_SCOPE_NOTES
+    }
+
     return {
-        "divaID": diva_id,
+        "divaID": record_id,
         "title": title,
-        "hsv_eng": hsv_eng,
-        "hsv_swe": hsv_swe,
+        "source_field": source_field,
+        "author_ssif_raw": primary_labels,
+        "hsv_eng": rec.get("hsv_eng") or [],
+        "hsv_swe": rec.get("hsv_swe") or [],
         "swe_fallbacks": swe_fallbacks,
         "unmatched_labels": unmatched_labels,
+        "retired_author": retired_author,
+        "retired_api": retired_api,
         "gold_1": sorted(gold_1),
         "gold_3": sorted(gold_3),
         "gold_5": sorted(gold_5),
@@ -723,18 +1114,22 @@ def compare_record(rec: dict[str, Any], classes: int = 5, delay: float = 0.0) ->
         "overlap_5": sorted(gold_5 & set(pred_5.keys())),
         "missing_5": sorted(gold_5 - set(pred_5.keys())),
         "extra_5": sorted(set(pred_5.keys()) - gold_5),
+        "xref_5": xref_5,
+        "scope_hints": scope_hints,
         "overlap_3": sorted(gold_3 & set(pred_3_direct.keys())),
         "missing_3": sorted(gold_3 - set(pred_3_direct.keys())),
         "extra_3": sorted(set(pred_3_direct.keys()) - gold_3),
     }
 
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Compare hsv_eng (with hyphen normalization and hsv_swe fallback) SSIF assignments in DiVA JSON against the Swepub Classify API."
+        description=(
+            "Compare author SSIF assignments in DiVA JSON (`hsv_eng`/`hsv_swe`) or "
+            "fordiva JSON (`National Subject Categories`) against the Swepub Classify API."
+        )
     )
-    parser.add_argument("json_file", type=Path, help="Input JSON file (e.g., t_112.json)")
+    parser.add_argument("json_file", type=Path, help="Input JSON file (e.g., t_112.json or fordiva.json)")
     parser.add_argument(
         "--classes",
         type=int,
@@ -756,11 +1151,12 @@ def main() -> None:
     args = parser.parse_args()
 
     records = load_records(args.json_file)
-    print(f"Loaded {len(records)} record(s) from {args.json_file}\\n")
+    print(f"Loaded {len(records)} record(s) from {args.json_file}\n")
 
     results: list[dict[str, Any]] = []
     tot_tp5 = tot_fp5 = tot_fn5 = 0
     tot_tp3 = tot_fp3 = tot_fn3 = 0
+    tot_xref5 = 0
 
     for idx, rec in enumerate(records):
         if idx > 0 and args.delay > 0:
@@ -771,6 +1167,7 @@ def main() -> None:
         tot_tp5 += len(res["overlap_5"])
         tot_fp5 += len(res["extra_5"])
         tot_fn5 += len(res["missing_5"])
+        tot_xref5 += len(res["xref_5"])
 
         tot_tp3 += len(res["overlap_3"])
         tot_fp3 += len(res["extra_3"])
@@ -778,14 +1175,20 @@ def main() -> None:
 
         print("=" * 84)
         print(f"Record   : {res['divaID']} — {res['title']}")
-        print(f"hsv_eng  : {res['hsv_eng']}")
+        print(f"Source   : {res['source_field']} -> {res['author_ssif_raw']}")
         if res["swe_fallbacks"]:
             print(f"Fallback : {res['swe_fallbacks']}")
         if res["unmatched_labels"]:
             print(f"Unmapped : {res['unmatched_labels']}")
+        for item in res["retired_author"]:
+            repl = ", ".join(fmt_code(r_c) for r_c in item["replaced_by"])
+            print(f"Retired  : Author used pre-2025 code {item['code']} ({item['eng']}) -> SSIF 2025: [{repl}]")
+        for item in res["retired_api"]:
+            repl = ", ".join(fmt_code(r_c) for r_c in item["replaced_by"])
+            print(f"Retired  : Swepub API returned pre-2025 code {item['code']} ({item['eng']}) -> SSIF 2025: [{repl}]")
 
-        print("\\n[3-Digit SSIF Comparison]")
-        print("  DiVA (SSIF)    :", [fmt_code(c) for c in res["gold_3"]])
+        print("\n[3-Digit SSIF Comparison]")
+        print("  Author (SSIF)  :", [fmt_code(c) for c in res["gold_3"]])
         print(
             "  Swepub API (L3):",
             [f"{fmt_code(c)} [score={sc:.2f}]" for c, sc in res["pred_3_direct"].items()],
@@ -794,8 +1197,8 @@ def main() -> None:
         print("  Missed  (FN)   :", [fmt_code(c) for c in res["missing_3"]])
         print("  Extra   (FP)   :", [fmt_code(c) for c in res["extra_3"]])
 
-        print("\\n[5-Digit SSIF Comparison]")
-        print("  DiVA (SSIF)    :", [fmt_code(c) for c in res["gold_5"]])
+        print("\n[5-Digit SSIF Comparison]")
+        print("  Author (SSIF)  :", [fmt_code(c) for c in res["gold_5"]])
         print(
             "  Swepub API (L5):",
             [f"{fmt_code(c)} [score={sc:.2f}]" for c, sc in res["pred_5"].items()],
@@ -803,6 +1206,14 @@ def main() -> None:
         print("  Matched (TP)   :", [fmt_code(c) for c in res["overlap_5"]])
         print("  Missed  (FN)   :", [fmt_code(c) for c in res["missing_5"]])
         print("  Extra   (FP)   :", [fmt_code(c) for c in res["extra_5"]])
+        if res["xref_5"]:
+            print(
+                "  Xref Match (5D):",
+                [f"{fmt_code(g)} <-> {fmt_code(p)}" for g, p in res["xref_5"]],
+            )
+        if res["scope_hints"]:
+            for code, terms in res["scope_hints"].items():
+                print(f"  Scope Note     : {code} includes: {', '.join(terms)}")
 
     def prf(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
         p = tp / (tp + fp) if (tp + fp) else 0.0
@@ -813,14 +1224,17 @@ def main() -> None:
     p3, r3, f1_3 = prf(tot_tp3, tot_fp3, tot_fn3)
     p5, r5, f1_5 = prf(tot_tp5, tot_fp5, tot_fn5)
 
-    print("\\n" + "=" * 84)
+    print("\n" + "=" * 84)
     print(f"Summary across {len(results)} record(s):")
     print(f"  3-Digit Micro P / R / F1 : {p3:5.1f}% / {r3:5.1f}% / {f1_3:5.1f}% (TP={tot_tp3}, FP={tot_fp3}, FN={tot_fn3})")
     print(f"  5-Digit Micro P / R / F1 : {p5:5.1f}% / {r5:5.1f}% / {f1_5:5.1f}% (TP={tot_tp5}, FP={tot_fp5}, FN={tot_fn5})")
+    if tot_xref5 > 0:
+        px5, rx5, f1x5 = prf(tot_tp5 + tot_xref5, max(0, tot_fp5 - tot_xref5), max(0, tot_fn5 - tot_xref5))
+        print(f"  5-Digit Xref-Aware F1    : {px5:5.1f}% / {rx5:5.1f}% / {f1x5:5.1f}% (+{tot_xref5} SCB/UKÄ cross-ref match(es))")
 
     if args.json_out:
         args.json_out.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
-        print(f"\\nSaved detailed results to {args.json_out}")
+        print(f"\nSaved detailed results to {args.json_out}")
 
 
 if __name__ == "__main__":
