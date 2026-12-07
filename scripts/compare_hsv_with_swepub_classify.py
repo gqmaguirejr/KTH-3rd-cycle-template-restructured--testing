@@ -7,10 +7,12 @@ Reads a DiVA JSON file (e.g., t_112.json) OR a fordiva JSON file (e.g., fordiva.
 containing `"National Subject Categories"`), maps the author's SSIF/HSV subject
 assignments (supporting numeric codes, English/Swedish labels, hyphen/parenthesis/plural
 normalization, legacy aliases, and `hsv_swe` fallback) to numeric SSIF codes (1-, 3-,
-and 5-digit), queries the Swepub Classify API v2
-(`https://bibliometri.swepub.kb.se/api/v2/classify/`), and compares the recorded
-assignments against the API suggestions at both 3-digit and 5-digit levels (including
-SCB/UKÄ 2025 cross-reference-aware matching and scope-note diagnostics).
+and 5-digit), queries both the Swepub Classify API v2
+(`https://bibliometri.swepub.kb.se/api/v2/classify/`) and Linköping University's
+subject classifier (`https://ep.liu.se/subject-classifier/getData.aspx?issn=`),
+and compares the recorded assignments against both classifiers at 3-digit and 5-digit
+levels (including SCB/UKÄ 2025 cross-reference-aware matching and scope-note
+diagnostics).
 """
 
 from __future__ import annotations
@@ -20,11 +22,13 @@ import json
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
 
 API_URL = "https://bibliometri.swepub.kb.se/api/v2/classify/"
+LIU_CLASSIFIER_URL = "https://ep.liu.se/subject-classifier/getData.aspx"
 
 SSIF_CODE_TO_STRINGS: dict[int, dict[str, str]] = {
     1: {"eng": "Natural sciences", "swe": "Naturvetenskap"},
@@ -597,7 +601,6 @@ DIVA_LABEL_ALIASES: dict[str, int] = {
     "teknik och teknologier": 2,
 }
 
-# Normative cross-references from SCB/UKÄ SSIF 2025 ("... aspects at XXXXX" / "Applications at XXXXX")
 SSIF_CROSS_REFERENCES: dict[int, set[int]] = {
     10106: {30118, 50907},
     30118: {10106},
@@ -621,7 +624,6 @@ SSIF_CROSS_REFERENCES: dict[int, set[int]] = {
     20703: {10505},
 }
 
-# Selected "Här ingår / Including" scope notes from SCB/UKÄ SSIF 2025
 SSIF_SCOPE_NOTES: dict[int, dict[str, list[str]]] = {
     10301: {
         "eng": ["Particle and Field Physics", "Astroparticle Physics", "Nuclear Physics", "Accelerator Physics"],
@@ -655,8 +657,6 @@ SSIF_SCOPE_NOTES: dict[int, dict[str, list[str]]] = {
 
 
 def _norm_label(text: str, strip_parens: bool = True) -> str:
-    """Normalize whitespace, case, hyphens/dashes, punctuation, and optional
-    parenthetical qualifiers so SCB/UKÄ 2025, DiVA, and fordiva strings align."""
     s = text.strip().lower()
     if strip_parens:
         s = re.sub(r"\s*\([^)]*\)", "", s)
@@ -668,8 +668,6 @@ def _norm_label(text: str, strip_parens: bool = True) -> str:
 
 
 def build_label_lookup() -> dict[str, int]:
-    """Build normalized lookup from active SSIF 2025 English/Swedish labels,
-    explicit DiVA legacy aliases, and retired pre-2025 SSIF labels (as fallback)."""
     lookup: dict[str, int] = {}
     for code, langs in SSIF_CODE_TO_STRINGS.items():
         for lang_key in ("eng", "swe"):
@@ -692,8 +690,6 @@ def build_label_lookup() -> dict[str, int]:
 
 
 def build_all_candidates_lookup() -> dict[str, list[int]]:
-    """Map normalized labels to all matching codes (active 2025 first, then retired pre-2025)
-    for 3-digit parent-context disambiguation."""
     cand: dict[str, list[int]] = {}
     for source in (SSIF_CODE_TO_STRINGS, SSIF_RETIRED_CODES):
         for code, info in source.items():
@@ -717,8 +713,6 @@ LABEL_TO_ALL_CODES = build_all_candidates_lookup()
 
 
 def _flatten_subject_items(raw_val: Any) -> list[str]:
-    """Flatten strings, lists, or dicts (such as fordiva `"National Subject Categories"`)
-    into a flat list of candidate subject strings/codes."""
     if raw_val is None:
         return []
     if isinstance(raw_val, (int, float)):
@@ -727,10 +721,8 @@ def _flatten_subject_items(raw_val: Any) -> list[str]:
         s = raw_val.strip()
         if not s:
             return []
-        # Split comma/semicolon/newline-separated numeric code lists such as "10201, 10206"
         if re.fullmatch(r"\s*\d{1,5}(?:\s*[,;\n]+\s*\d{1,5})+\s*", s):
             return [p.strip() for p in re.split(r"[,;\n]+", s) if p.strip()]
-        # Split on semicolons or newlines (preserving commas inside official SSIF labels)
         if ";" in s or "\n" in s:
             return [p.strip() for p in re.split(r"[;\n]+", s) if p.strip()]
         return [s]
@@ -740,7 +732,6 @@ def _flatten_subject_items(raw_val: Any) -> list[str]:
             out.extend(_flatten_subject_items(item))
         return out
     if isinstance(raw_val, dict):
-        # Handle dict structures like {"code": "10201", "eng": "...", "swe": "..."} or {"eng": [...], "swe": [...]}
         if "code" in raw_val and raw_val["code"]:
             return [str(raw_val["code"]).strip()]
         for k in ("eng", "en", "English", "swe", "sv", "Swedish", "label", "name", "value"):
@@ -754,12 +745,6 @@ def _flatten_subject_items(raw_val: Any) -> list[str]:
 
 
 def extract_author_ssif_inputs(rec: dict[str, Any]) -> tuple[list[str], list[str], str]:
-    """Extract author SSIF/HSV subject lists from either DiVA JSON (`hsv_eng`/`hsv_swe`)
-    or fordiva JSON (`"National Subject Categories"`).
-
-    Returns:
-        (primary_labels, fallback_swe_labels, source_field_label)
-    """
     if "National Subject Categories" in rec and rec["National Subject Categories"] is not None:
         nsc = rec["National Subject Categories"]
         if isinstance(nsc, dict) and any(k in nsc for k in ("eng", "en", "swe", "sv")):
@@ -783,12 +768,6 @@ def map_diva_ssif_labels(
     primary_labels: list[str] | None,
     fallback_swe_labels: list[str] | None = None,
 ) -> tuple[list[int], list[str], list[str]]:
-    """Map HSV/SSIF strings or numeric codes (with hyphen/parenthesis/plural
-    normalization, legacy aliases, and fallback to `hsv_swe`) to numeric SSIF codes.
-
-    Returns:
-        (matched_codes, unmatched_labels, fallback_swe_resolutions)
-    """
     codes: list[int] = []
     unmatched: list[str] = []
     swe_fallbacks: list[str] = []
@@ -797,7 +776,6 @@ def map_diva_ssif_labels(
     swe_list = [str(x).strip() for x in (fallback_swe_labels or []) if x and str(x).strip()]
 
     for idx, s in enumerate(eng_list):
-        # Support leading or trailing numeric codes, e.g. "10201 Computer Sciences" or "Computer Sciences (10201)"
         m = re.match(r"^(\d{1,5})\b", s) or re.search(r"\((\d{1,5})\)\s*$", s)
         if m:
             codes.append(int(m.group(1)))
@@ -859,39 +837,41 @@ def map_diva_ssif_labels(
                     swe_fallbacks.append(f"<extra swe> -> {swe_s} ({c})")
             unmatched = still_unmatched
 
-    # Disambiguate 5-digit codes whose text label moved 3-digit branch in SSIF 2025
-    # (e.g., 106 Biological Sciences + "Pharmaceutical Sciences" -> retired 10603 instead of 30101)
     present_l3 = {c for c in codes if 100 <= c < 1000}
     if present_l3:
         reconciled: list[int] = []
-        for idx, s in enumerate(eng_list):
+        for s in eng_list:
             c = LABEL_TO_CODE.get(_norm_label(s, strip_parens=False)) or LABEL_TO_CODE.get(
                 _norm_label(s, strip_parens=True)
             )
             if c is not None and c >= 10000 and (c // 100) not in present_l3:
-                cands = LABEL_TO_ALL_CODES.get(_norm_label(s, strip_parens=False)) or LABEL_TO_ALL_CODES.get(
-                    _norm_label(s, strip_parens=True)
-                ) or []
+                cands = (
+                    LABEL_TO_ALL_CODES.get(_norm_label(s, strip_parens=False))
+                    or LABEL_TO_ALL_CODES.get(_norm_label(s, strip_parens=True))
+                    or []
+                )
                 alt = next((cand_c for cand_c in cands if cand_c >= 10000 and (cand_c // 100) in present_l3), None)
                 if alt is not None:
                     reconciled.append(alt)
                     continue
         if reconciled:
-            # Replace misplaced 5-digit codes with their parent-matched retired equivalents
-            reconciled_parents = {alt // 100 for alt in reconciled}
             codes = [
-                c for c in codes
-                if not (c >= 10000 and (c // 100) not in present_l3 and any(
-                    alt in (LABEL_TO_ALL_CODES.get(_norm_label(SSIF_CODE_TO_STRINGS.get(c, {}).get("eng", "")), []))
-                    for alt in reconciled
-                ))
+                c
+                for c in codes
+                if not (
+                    c >= 10000
+                    and (c // 100) not in present_l3
+                    and any(
+                        alt in (LABEL_TO_ALL_CODES.get(_norm_label(SSIF_CODE_TO_STRINGS.get(c, {}).get("eng", "")), []))
+                        for alt in reconciled
+                    )
+                )
             ] + reconciled
 
     return sorted(set(codes)), unmatched, swe_fallbacks
 
 
 def load_records(path: Path) -> list[dict[str, Any]]:
-    """Load a single JSON object, JSON array, or stream of concatenated JSON objects."""
     raw = path.read_text(encoding="utf-8")
     decoder = json.JSONDecoder()
     idx, n = 0, len(raw)
@@ -974,7 +954,6 @@ def query_swepub_classify(
     classes: int = 5,
     timeout: float = 30.0,
 ) -> dict[str, Any]:
-    """POST metadata to Swepub Classify API v2 and return parsed JSON response."""
     payload = {
         "title": title,
         "abstract": abstract,
@@ -1002,8 +981,80 @@ def query_swepub_classify(
         return {"status": "url_error", "error": str(e.reason), "suggestions": []}
 
 
+def build_liu_text(title: str, abstract: str, keywords: str) -> str:
+    cleaned_abs = re.sub(r"<[^>]+>", " ", abstract or "")
+    cleaned_abs = re.sub(r"\s+", " ", cleaned_abs).strip()
+    parts = [p.strip() for p in (title, keywords, cleaned_abs) if p and p.strip()]
+    return "\n\n".join(parts)
+
+
+def query_liu_classifier(
+    title: str,
+    abstract: str,
+    keywords: str,
+    issn: str = "",
+    timeout: float = 30.0,
+) -> dict[str, Any]:
+    text = build_liu_text(title, abstract, keywords)
+    if not text:
+        return {"status": "empty_input", "subjects": []}
+    query_str = urllib.parse.urlencode({"issn": issn})
+    url = f"{LIU_CLASSIFIER_URL}?{query_str}"
+    body = f"text={urllib.parse.quote(text, safe='')}".encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "Accept": "application/json, text/plain, */*",
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            parsed = json.loads(resp.read().decode("utf-8"))
+            if isinstance(parsed, dict):
+                parsed.setdefault("status", "ok")
+                return parsed
+            return {"status": "unexpected_json", "subjects": []}
+    except urllib.error.HTTPError as e:
+        body_err = e.read().decode("utf-8", errors="replace")
+        return {"status": f"http_error_{e.code}", "error": body_err, "subjects": []}
+    except urllib.error.URLError as e:
+        return {"status": "url_error", "error": str(e.reason), "subjects": []}
+    except json.JSONDecodeError:
+        return {"status": "json_decode_error", "subjects": []}
+
+
+def _parse_comma_float(val: Any) -> float:
+    if val is None:
+        return 0.0
+    if isinstance(val, (int, float)):
+        return float(val)
+    try:
+        return float(str(val).strip().replace(",", "."))
+    except ValueError:
+        return 0.0
+
+
+def parse_liu_scores(resp: dict[str, Any], level: int = 5) -> dict[int, float]:
+    scores: dict[int, float] = {}
+    for subj in resp.get("subjects") or []:
+        if not isinstance(subj, dict) or subj.get("code") is None:
+            continue
+        digits = re.sub(r"\D", "", str(subj["code"]))
+        if not digits:
+            continue
+        code_int = int(digits)
+        sc = _parse_comma_float(subj.get("score"))
+        mapped = codes_at_level([code_int], level) if level in (3, 5) else {code_int}
+        for c in mapped:
+            if c not in scores or sc > scores[c]:
+                scores[c] = sc
+    return dict(sorted(scores.items(), key=lambda kv: (-kv[1], kv[0])))
+
+
 def codes_at_level(codes: list[int], level: int) -> set[int]:
-    """Filter or project SSIF codes to the requested digit length (1, 3, or 5)."""
     result: set[int] = set()
     for c in codes:
         s = str(c)
@@ -1023,7 +1074,6 @@ def fmt_code(code: int) -> str:
 
 
 def detect_retired_codes(codes: set[int] | list[int]) -> list[dict[str, Any]]:
-    """Return metadata records for any retired pre-2025 SSIF codes present."""
     flagged: list[dict[str, Any]] = []
     for c in sorted(set(codes)):
         if c in SSIF_RETIRED_CODES:
@@ -1041,8 +1091,6 @@ def detect_retired_codes(codes: set[int] | list[int]) -> list[dict[str, Any]]:
 
 
 def find_xref_matches(gold_5: set[int], pred_5: set[int]) -> list[tuple[int, int]]:
-    """Return pairs (gold_code, pred_code) linked by an explicit SCB/UKÄ 2025
-    normative cross-reference when pred_code is not an exact match."""
     matches: list[tuple[int, int]] = []
     for g in sorted(gold_5):
         xrefs = SSIF_CROSS_REFERENCES.get(g, set())
@@ -1052,7 +1100,12 @@ def find_xref_matches(gold_5: set[int], pred_5: set[int]) -> list[tuple[int, int
     return matches
 
 
-def compare_record(rec: dict[str, Any], classes: int = 5, delay: float = 0.0) -> dict[str, Any]:
+def compare_record(
+    rec: dict[str, Any],
+    classes: int = 5,
+    delay: float = 0.0,
+    liu_issn: str = "",
+) -> dict[str, Any]:
     record_id = extract_record_id(rec)
     title = extract_title(rec)
     abstract = extract_abstract(rec, prefer_lang="eng")
@@ -1070,12 +1123,18 @@ def compare_record(rec: dict[str, Any], classes: int = 5, delay: float = 0.0) ->
     if delay > 0:
         time.sleep(delay)
     resp_3 = query_swepub_classify(title, abstract, keywords, level=3, classes=classes)
+    if delay > 0:
+        time.sleep(delay)
+    resp_liu = query_liu_classifier(title, abstract, keywords, issn=liu_issn)
 
     sugg_5 = resp_5.get("suggestions") or []
     sugg_3 = resp_3.get("suggestions") or []
 
     pred_5 = {int(s["code"]): float(s.get("_score", 0.0)) for s in sugg_5 if s.get("code")}
     pred_3_direct = {int(s["code"]): float(s.get("_score", 0.0)) for s in sugg_3 if s.get("code")}
+
+    liu_5 = parse_liu_scores(resp_liu, level=5)
+    liu_3 = parse_liu_scores(resp_liu, level=3)
 
     pred_3_from_5: set[int] = set()
     for s in sugg_5:
@@ -1085,10 +1144,10 @@ def compare_record(rec: dict[str, Any], classes: int = 5, delay: float = 0.0) ->
 
     xref_5 = find_xref_matches(gold_5, set(pred_5.keys()))
     retired_author = detect_retired_codes(gold_all_codes)
-    retired_api = detect_retired_codes(set(pred_5.keys()) | set(pred_3_direct.keys()))
+    retired_api = detect_retired_codes(set(pred_5.keys()) | set(pred_3_direct.keys()) | set(liu_5.keys()))
     scope_hints = {
         c: SSIF_SCOPE_NOTES[c]["eng"]
-        for c in sorted(set(pred_5.keys()) | gold_5)
+        for c in sorted(set(pred_5.keys()) | set(liu_5.keys()) | gold_5)
         if c in SSIF_SCOPE_NOTES
     }
 
@@ -1108,17 +1167,28 @@ def compare_record(rec: dict[str, Any], classes: int = 5, delay: float = 0.0) ->
         "gold_5": sorted(gold_5),
         "api_status_5": resp_5.get("status"),
         "api_status_3": resp_3.get("status"),
+        "liu_status": resp_liu.get("status"),
         "pred_5": pred_5,
         "pred_3_direct": pred_3_direct,
         "pred_3_from_5": sorted(pred_3_from_5),
+        "liu_5": liu_5,
+        "liu_3": liu_3,
         "overlap_5": sorted(gold_5 & set(pred_5.keys())),
         "missing_5": sorted(gold_5 - set(pred_5.keys())),
         "extra_5": sorted(set(pred_5.keys()) - gold_5),
+        "liu_overlap_5": sorted(gold_5 & set(liu_5.keys())),
+        "liu_missing_5": sorted(gold_5 - set(liu_5.keys())),
+        "liu_extra_5": sorted(set(liu_5.keys()) - gold_5),
+        "swepub_liu_overlap_5": sorted(set(pred_5.keys()) & set(liu_5.keys())),
         "xref_5": xref_5,
         "scope_hints": scope_hints,
         "overlap_3": sorted(gold_3 & set(pred_3_direct.keys())),
         "missing_3": sorted(gold_3 - set(pred_3_direct.keys())),
         "extra_3": sorted(set(pred_3_direct.keys()) - gold_3),
+        "liu_overlap_3": sorted(gold_3 & set(liu_3.keys())),
+        "liu_missing_3": sorted(gold_3 - set(liu_3.keys())),
+        "liu_extra_3": sorted(set(liu_3.keys()) - gold_3),
+        "swepub_liu_overlap_3": sorted(set(pred_3_direct.keys()) & set(liu_3.keys())),
     }
 
 
@@ -1126,28 +1196,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=(
             "Compare author SSIF assignments in DiVA JSON (`hsv_eng`/`hsv_swe`) or "
-            "fordiva JSON (`National Subject Categories`) against the Swepub Classify API."
+            "fordiva JSON (`National Subject Categories`) against Swepub Classify and LiU classifiers."
         )
     )
     parser.add_argument("json_file", type=Path, help="Input JSON file (e.g., t_112.json or fordiva.json)")
-    parser.add_argument(
-        "--classes",
-        type=int,
-        default=5,
-        help="Maximum number of suggestions requested from Swepub Classify API (default: 5)",
-    )
-    parser.add_argument(
-        "--delay",
-        type=float,
-        default=0.2,
-        help="Delay in seconds between API requests (default: 0.2)",
-    )
-    parser.add_argument(
-        "--json-out",
-        type=Path,
-        default=None,
-        help="Optional path to write detailed JSON comparison results",
-    )
+    parser.add_argument("--classes", type=int, default=5, help="Max Swepub suggestions (default: 5)")
+    parser.add_argument("--delay", type=float, default=0.2, help="Delay in seconds between requests (default: 0.2)")
+    parser.add_argument("--liu-issn", type=str, default="", help="Optional ISSN for LiU classifier")
+    parser.add_argument("--json-out", type=Path, default=None, help="Optional path to write JSON results")
     args = parser.parse_args()
 
     records = load_records(args.json_file)
@@ -1156,12 +1212,14 @@ def main() -> None:
     results: list[dict[str, Any]] = []
     tot_tp5 = tot_fp5 = tot_fn5 = 0
     tot_tp3 = tot_fp3 = tot_fn3 = 0
+    tot_liu_tp5 = tot_liu_fp5 = tot_liu_fn5 = 0
+    tot_liu_tp3 = tot_liu_fp3 = tot_liu_fn3 = 0
     tot_xref5 = 0
 
     for idx, rec in enumerate(records):
         if idx > 0 and args.delay > 0:
             time.sleep(args.delay)
-        res = compare_record(rec, classes=args.classes, delay=args.delay)
+        res = compare_record(rec, classes=args.classes, delay=args.delay, liu_issn=args.liu_issn)
         results.append(res)
 
         tot_tp5 += len(res["overlap_5"])
@@ -1173,6 +1231,14 @@ def main() -> None:
         tot_fp3 += len(res["extra_3"])
         tot_fn3 += len(res["missing_3"])
 
+        tot_liu_tp5 += len(res["liu_overlap_5"])
+        tot_liu_fp5 += len(res["liu_extra_5"])
+        tot_liu_fn5 += len(res["liu_missing_5"])
+
+        tot_liu_tp3 += len(res["liu_overlap_3"])
+        tot_liu_fp3 += len(res["liu_extra_3"])
+        tot_liu_fn3 += len(res["liu_missing_3"])
+
         print("=" * 84)
         print(f"Record   : {res['divaID']} — {res['title']}")
         print(f"Source   : {res['source_field']} -> {res['author_ssif_raw']}")
@@ -1180,40 +1246,22 @@ def main() -> None:
             print(f"Fallback : {res['swe_fallbacks']}")
         if res["unmatched_labels"]:
             print(f"Unmapped : {res['unmatched_labels']}")
-        for item in res["retired_author"]:
-            repl = ", ".join(fmt_code(r_c) for r_c in item["replaced_by"])
-            print(f"Retired  : Author used pre-2025 code {item['code']} ({item['eng']}) -> SSIF 2025: [{repl}]")
-        for item in res["retired_api"]:
-            repl = ", ".join(fmt_code(r_c) for r_c in item["replaced_by"])
-            print(f"Retired  : Swepub API returned pre-2025 code {item['code']} ({item['eng']}) -> SSIF 2025: [{repl}]")
 
         print("\n[3-Digit SSIF Comparison]")
         print("  Author (SSIF)  :", [fmt_code(c) for c in res["gold_3"]])
-        print(
-            "  Swepub API (L3):",
-            [f"{fmt_code(c)} [score={sc:.2f}]" for c, sc in res["pred_3_direct"].items()],
-        )
-        print("  Matched (TP)   :", [fmt_code(c) for c in res["overlap_3"]])
-        print("  Missed  (FN)   :", [fmt_code(c) for c in res["missing_3"]])
-        print("  Extra   (FP)   :", [fmt_code(c) for c in res["extra_3"]])
+        print("  Swepub API (L3):", [f"{fmt_code(c)} [score={sc:.2f}]" for c, sc in res["pred_3_direct"].items()])
+        print("  LiU (L3)       :", [f"{fmt_code(c)} [score={sc:.4f}]" for c, sc in res["liu_3"].items()])
+        print("  Swepub TP/FP/FN:", [fmt_code(c) for c in res["overlap_3"]], [fmt_code(c) for c in res["extra_3"]], [fmt_code(c) for c in res["missing_3"]])
+        print("  LiU TP/FP/FN   :", [fmt_code(c) for c in res["liu_overlap_3"]], [fmt_code(c) for c in res["liu_extra_3"]], [fmt_code(c) for c in res["liu_missing_3"]])
+        print("  Swepub ∩ LiU   :", [fmt_code(c) for c in res["swepub_liu_overlap_3"]])
 
         print("\n[5-Digit SSIF Comparison]")
         print("  Author (SSIF)  :", [fmt_code(c) for c in res["gold_5"]])
-        print(
-            "  Swepub API (L5):",
-            [f"{fmt_code(c)} [score={sc:.2f}]" for c, sc in res["pred_5"].items()],
-        )
-        print("  Matched (TP)   :", [fmt_code(c) for c in res["overlap_5"]])
-        print("  Missed  (FN)   :", [fmt_code(c) for c in res["missing_5"]])
-        print("  Extra   (FP)   :", [fmt_code(c) for c in res["extra_5"]])
-        if res["xref_5"]:
-            print(
-                "  Xref Match (5D):",
-                [f"{fmt_code(g)} <-> {fmt_code(p)}" for g, p in res["xref_5"]],
-            )
-        if res["scope_hints"]:
-            for code, terms in res["scope_hints"].items():
-                print(f"  Scope Note     : {code} includes: {', '.join(terms)}")
+        print("  Swepub API (L5):", [f"{fmt_code(c)} [score={sc:.2f}]" for c, sc in res["pred_5"].items()])
+        print("  LiU (L5)       :", [f"{fmt_code(c)} [score={sc:.4f}]" for c, sc in res["liu_5"].items()])
+        print("  Swepub TP/FP/FN:", [fmt_code(c) for c in res["overlap_5"]], [fmt_code(c) for c in res["extra_5"]], [fmt_code(c) for c in res["missing_5"]])
+        print("  LiU TP/FP/FN   :", [fmt_code(c) for c in res["liu_overlap_5"]], [fmt_code(c) for c in res["liu_extra_5"]], [fmt_code(c) for c in res["liu_missing_5"]])
+        print("  Swepub ∩ LiU   :", [fmt_code(c) for c in res["swepub_liu_overlap_5"]])
 
     def prf(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
         p = tp / (tp + fp) if (tp + fp) else 0.0
@@ -1223,14 +1271,15 @@ def main() -> None:
 
     p3, r3, f1_3 = prf(tot_tp3, tot_fp3, tot_fn3)
     p5, r5, f1_5 = prf(tot_tp5, tot_fp5, tot_fn5)
+    lp3, lr3, lf1_3 = prf(tot_liu_tp3, tot_liu_fp3, tot_liu_fn3)
+    lp5, lr5, lf1_5 = prf(tot_liu_tp5, tot_liu_fp5, tot_liu_fn5)
 
     print("\n" + "=" * 84)
     print(f"Summary across {len(results)} record(s):")
-    print(f"  3-Digit Micro P / R / F1 : {p3:5.1f}% / {r3:5.1f}% / {f1_3:5.1f}% (TP={tot_tp3}, FP={tot_fp3}, FN={tot_fn3})")
-    print(f"  5-Digit Micro P / R / F1 : {p5:5.1f}% / {r5:5.1f}% / {f1_5:5.1f}% (TP={tot_tp5}, FP={tot_fp5}, FN={tot_fn5})")
-    if tot_xref5 > 0:
-        px5, rx5, f1x5 = prf(tot_tp5 + tot_xref5, max(0, tot_fp5 - tot_xref5), max(0, tot_fn5 - tot_xref5))
-        print(f"  5-Digit Xref-Aware F1    : {px5:5.1f}% / {rx5:5.1f}% / {f1x5:5.1f}% (+{tot_xref5} SCB/UKÄ cross-ref match(es))")
+    print(f"  Swepub L3 Micro P / R / F1 : {p3:5.1f}% / {r3:5.1f}% / {f1_3:5.1f}% (TP={tot_tp3}, FP={tot_fp3}, FN={tot_fn3})")
+    print(f"  Swepub L5 Micro P / R / F1 : {p5:5.1f}% / {r5:5.1f}% / {f1_5:5.1f}% (TP={tot_tp5}, FP={tot_fp5}, FN={tot_fn5})")
+    print(f"  LiU    L3 Micro P / R / F1 : {lp3:5.1f}% / {lr3:5.1f}% / {lf1_3:5.1f}% (TP={tot_liu_tp3}, FP={tot_liu_fp3}, FN={tot_liu_fn3})")
+    print(f"  LiU    L5 Micro P / R / F1 : {lp5:5.1f}% / {lr5:5.1f}% / {lf1_5:5.1f}% (TP={tot_liu_tp5}, FP={tot_liu_fp5}, FN={tot_liu_fn5})")
 
     if args.json_out:
         args.json_out.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
