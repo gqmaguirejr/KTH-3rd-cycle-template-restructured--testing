@@ -68,7 +68,7 @@ jobs:
           fc-cache -f
           luaotfload-tool --update
 
-      - name: Compile with LuaLaTeX
+- name: Compile with LuaLaTeX
         run: |
           TARGET="${{ github.event.inputs.target_doc }}"
           TARGET_DIR="$(dirname "$TARGET")"
@@ -105,9 +105,10 @@ jobs:
 
           if [ "$BUILD_EXIT" -ne 0 ]; then
             echo "❌ LuaLaTeX / latexmk failed with exit code $BUILD_EXIT"
-            echo "::error::Compilation failed for $TARGET (exit code $BUILD_EXIT)."
+            echo "::error::Compilation failed for $TARGET (exit code $BUILD_EXIT). Download artifacts-single to inspect ${BASENAME}.log."
             if [ -f "$OUT_DIR/${BASENAME}.log" ]; then
-              grep -n -C 3 "^!" "$OUT_DIR/${BASENAME}.log" || true
+              echo "=== First 15 TeX errors in ${BASENAME}.log ==="
+              grep -n -C 2 "^!" "$OUT_DIR/${BASENAME}.log" | head -n 60 || true
             fi
             exit "$BUILD_EXIT"
           fi
