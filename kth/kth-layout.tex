@@ -36,7 +36,8 @@
     {\FigtreeFont\fontsize{28}{30}\fontseries{mb}\selectfont\filcenter}%
     {Part~\Roman{part}}{2ex}{}
 \titlespacing{\part}{0.0cm}{178pt}{18pt}
-\assignpagestyle{\page}{empty}
+%\assignpagestyle{\page}{empty}
+\IfDocumentMetadataTF{\pagestyle{empty}}{\assignpagestyle{\page}{empty}}
 %\titlecontents{part}[0pt]{\vspace{1em}}{%
 %  {\FigtreeFont\fontsize{12}{14}\selectfont \thecontentslabel%
 %    \hspace*{1.5em}}}{}{}
