@@ -420,73 +420,66 @@
 % uses functionality of enumitem package
 \newlist{ListOfPapers}{enumerate}{1}
 \setlist[ListOfPapers]{
-    leftmargin=*,
-    label={Paper \Alph{enumi}},
-    ref={Paper \Alph{enumi}},
+    leftmargin=5.5em,
+    label={Paper \Alph*},
     resume,
     itemsep=0em,
-    first=\raggedright
   }
+\AddToHook{env/ListOfPapers/begin}{\def\theenumi{Paper \Alph{enumi}}}
 
 \newlist{ListOfPosters}{enumerate}{1}
 \setlist[ListOfPosters]{
-    leftmargin=*,
-    label={Poster \Alph{enumi}},
-    ref={Poster \Alph{enumi}},
-    resume,
-    itemsep=0em,
-    first=\raggedright
-  }
+  labelwidth=5.5em,
+  label={Poster \Alph{enumi}},
+  resume,
+  itemsep=0em
+}
+\AddToHook{env/ListOfPosters/begin}{\def\theenumi{Poster \Alph{enumi}}}
 
 \newlist{ListOfPatents}{enumerate}{1}
 \setlist[ListOfPatents]{
-    leftmargin=*,
-    label={Patent \Alph{enumi}},
-    ref={Patent \Alph{enumi}},
-    resume,
-    itemsep=0em,
-    first=\raggedright
-  }
+  labelwidth=5.5em,
+  label={Patent \Alph{enumi}},
+  resume,
+  itemsep=0em
+}
+\AddToHook{env/ListOfPatents/begin}{\def\theenumi{Patent \Alph{enumi}}}
 
 \newlist{ListOfPatentApplications}{enumerate}{1}
 \setlist[ListOfPatentApplications]{
-    leftmargin=*,
-    label={Patent Application \Alph{enumi}},
-    ref={Patent Application \Alph{enumi}},
-    resume,
-    itemsep=0em,
-    first=\raggedright
-  }
+  labelwidth=5.5em,
+  label={Patent Application \Alph{enumi}},
+  resume,
+  itemsep=0em
+}
+\AddToHook{env/ListOfPatentApplications/begin}{\def\theenumi{Patent Application \Alph{enumi}}}
 
 \newlist{ListOfReports}{enumerate}{1}
 \setlist[ListOfReports]{
-    leftmargin=*,
-    label={Report \Alph{enumi}},
-    ref={Report \Alph{enumi}},
-    resume,
-    itemsep=0em,
-    first=\raggedright
-  }
+  labelwidth=5.5em,
+  label={Report \Alph{enumi}},
+  resume,
+  itemsep=0em
+}
+\AddToHook{env/ListOfReports/begin}{\def\theenumi{Report \Alph{enumi}}}
 
 \newlist{ListOfArtifacts}{enumerate}{1}
 \setlist[ListOfArtifacts]{
-    leftmargin=*,
-    label={Artifact \Alph{enumi}},
-    ref={Artifact \Alph{enumi}},
-    resume,
-    itemsep=0em,
-    first=\raggedright
-  }
+  labelwidth=5.5em,
+  label={Artifact \Alph{enumi}},
+  resume,
+  itemsep=0em
+}
+\AddToHook{env/ListOfArtifacts/begin}{\def\theenumi{Artifact \Alph{enumi}}}
 
 \newlist{ListOfDatasets}{enumerate}{1}
 \setlist[ListOfDatasets]{
-    leftmargin=*,
-    label={Dataset \Alph{enumi}},
-    ref={Dataset \Alph{enumi}},
-    resume,
-    itemsep=0em,
-    first=\raggedright
-  }
+  labelwidth=5.5em,
+  label={Dataset \Alph{enumi}},
+  resume,
+  itemsep=0em
+}
+\AddToHook{env/ListOfDatasets/begin}{\def\theenumi{Dataset \Alph{enumi}}}
 
 %%% Potential future lists that might be added:
 % ListOfExhibitions

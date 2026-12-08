@@ -1,4 +1,3 @@
-
 %% KTH 3rd cycle template restructured repository is at https://github.com/gqmaguirejr/KTH-3rd-cycle-template-restructured
 %%
 %% forked from https://gits-15.sys.kth.se/giampi/kthlatex kthlatex-0.2rc4 on 2020-02-13
@@ -1056,14 +1055,16 @@ If possible, end this section with a question as a problem statement.
 \sweExpl{Ursprungligt problem och definition}
 Clearly state the research questions your thesis addresses.
 
-\begin{enumerate}[leftmargin=*, label=\textbf{RQ \arabic*}, ref=RQ \arabic*] %labelindent=1em for indent
-    \itemsep0em
+\begingroup
+\renewcommand{\theenumi}{RQ \arabic{enumi}}
+\begin{enumerate}[leftmargin=2.5em, label=\textbf{RQ \arabic*}] %labelindent=1em for indent
+    \itemsep=0em
     \item \label{x:rq1} research question 1,
     \item \label{x:rq2} research question 2,
     \item \label{x:rq3} research question 3, and
     \item \label{x:rq4} research question 4.
 \end{enumerate}
-
+\endgroup
 
 \subsection{Scientific and engineering issues}\sweExpl{Vetenskaplig och ingenjörsmässig frågeställning}
 some text
@@ -1361,13 +1362,16 @@ Aktivitetsdiagram från t ex UML-standard}
 
 \generalExpl{Example of using customized item labels.}
 Some steps in the process:
-\begin{enumerate}[leftmargin=*, label=\textbf{Step \arabic*}, ref=Step \arabic*] %labelindent=1em for indent
+\begingroup
+\renewcommand{\theenumi}{Step \arabic{enumi}}
+\begin{enumerate}[leftmargin=2.5em, label=\textbf{Step \arabic*}] %labelindent=1em for indent
     \itemsep0em
     \item \label{x:s1} plan experiment,
     \item \label{x:s2} conduct experiment,
     \item \label{x:s3} analyze data from the experiment, and
     \item \label{x:s4} discuss the results of the analysis.
 \end{enumerate}
+\endgroup
 
 \sweExpl{Forskningsprocessen}
 
@@ -1521,7 +1525,10 @@ Vad du har gjort? Hur gjorde du det? Vilka designval gjorde du?}
 \sweExpl{Implementering … / modellering / simulering / …}
 
 Two commonly used simulators are:
-\begin{description}[labelwidth =\widthof{\textbf{ns-2 or ns-3 simulator}}, leftmargin = !]
+% using a fixed width as leftmargin=! is broken in TeX Live 2026 when using PDF tagging
+\newlength{\simlabelwidth}
+\settowidth{\simlabelwidth}{\textbf{ns-2 or ns-3 simulator}}
+\begin{description}[labelwidth=\simlabelwidth, leftmargin=\dimexpr\simlabelwidth+1em\relax]
     \item[\textbf{Mininet}] This simulator uses traffic control (\texttt{tc}) to simulate network devices connected by links with specific bandwidth, packet loss rates, qdisc methods, \etc.
     
     
@@ -1529,7 +1536,7 @@ Two commonly used simulators are:
 \end{description}
 
 \subsection{Some examples of coding}
-\engExpl{This section is simply to show some example of how you can include code in your thesis - this is not a section you would have in your thesis.}
+\engExpl{This section is simply to show some examples of how you can include code in your thesis - this is not a section you would have in your thesis.}
 \sweExpl{Det här avsnittet är helt enkelt för att visa ett exempel på hur du kan inkludera kod i din avhandling - det här är inte ett avsnitt du skulle ha i din avhandling.}
 
 
@@ -1582,7 +1589,8 @@ def v1_get_programmes():
 \FloatBarrier
 
 \begin{listing}[!ht]
-\begin{minted}[linenos,breaklines, escapeinside=||]{python}
+% enabling linenos causes an error in Tex Live 2026 when used with PDF tagging
+\begin{minted}[numbers=none,breaklines, escapeinside=||]{python}
 import pandas as pd
 def make_spreadsheet_of_differences(pds):
     global school
