@@ -68,7 +68,7 @@ jobs:
           fc-cache -f
           luaotfload-tool --update
 
-- name: Compile with LuaLaTeX
+      - name: Compile with LuaLaTeX
         run: |
           TARGET="${{ github.event.inputs.target_doc }}"
           TARGET_DIR="$(dirname "$TARGET")"
