@@ -71,7 +71,7 @@ jobs:
           fc-cache -f
           luaotfload-tool --update
 
-      - name: Compile with LuaLaTeX
+- name: Compile with LuaLaTeX
         run: |
           TARGET="${{ github.event.inputs.target_doc }}"
           TARGET_DIR=$(dirname "$TARGET")
@@ -83,15 +83,15 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           if [ "$TARGET_DIR" = "." ]; then
             export TEXINPUTS=".:${GITHUB_WORKSPACE}:"
-            export BIBINPUTS=".:${GITHUB_WORKSPACE}:"
+            export BIBINPUTS=".:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           else
             export TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
-            export BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
+            export BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           fi
 
           echo "==> Compiling $TARGET from workspace root"
           set +e
-          latexmk -lualatex -interaction=nonstopmode -synctex=1 \
+          latexmk -lualatex -verbose -interaction=nonstopmode -synctex=1 \
                   -outdir="$OUT_DIR" "$TARGET"
           BUILD_EXIT=$?
           set -e
@@ -102,18 +102,16 @@ jobs:
             cp "${BASENAME}.log" "$OUT_DIR/"
           fi
 
+          if [ -f "$OUT_DIR/${BASENAME}.blg" ]; then
+            echo "=== Biber log (${BASENAME}.blg) ==="
+            cat "$OUT_DIR/${BASENAME}.blg"
+          fi
+
           if [ $BUILD_EXIT -ne 0 ]; then
             echo "❌ LuaLaTeX / latexmk failed with exit code $BUILD_EXIT"
             echo "::error::Compilation failed for $TARGET (exit code $BUILD_EXIT)."
-            if [ -f "$OUT_DIR/${BASENAME}.blg" ]; then
-              echo "=== Biber log (${BASENAME}.blg) ==="
-              cat "$OUT_DIR/${BASENAME}.blg"
-            fi
             if [ -f "$OUT_DIR/${BASENAME}.log" ]; then
-              echo "=== Error lines in ${BASENAME}.log ==="
               grep -n -C 3 "^!" "$OUT_DIR/${BASENAME}.log" || true
-              echo "=== Tail of ${BASENAME}.log ==="
-              tail -n 60 "$OUT_DIR/${BASENAME}.log" || true
             fi
             exit $BUILD_EXIT
           fi
