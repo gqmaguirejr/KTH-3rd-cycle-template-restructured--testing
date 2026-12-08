@@ -51,7 +51,7 @@ def generate_contributions(json_path, output_path):
         # CReDiT Role List using enumitem description
 
         # Increase leftmargin and add itemsep for vertical breathing room 
-        tex.append("\\begin{description}[style=multiline, leftmargin=4cm, font=\\bfseries, itemsep=1.5ex]")
+        tex.append("\\begin{description}[labelwidth=3.8cm,labelsep=0.2cm,leftmargin=4cm,font=\\bfseries,itemsep=1.5ex]")
     
         credit = paper.get("credit_contributions", {})
         for author, roles in credit.items():
