@@ -87,7 +87,12 @@
 %\DeclareUnicodeCharacter{2003}{\quad}
 
 % Use grouping for numbers that are 4 or more digits long
-\sisetup{group-minimum-digits=4}
+\sisetup{group-minimum-digits=4,
+    mode = match,
+    propagate-math-font = true,
+    reset-math-version = false,
+    range-phrase=--,
+    range-units=single}
 
 % for use in setting bold entries in tables
 \DeclareRobustCommand{\boldentry}{\fontseries{b}\selectfont}
