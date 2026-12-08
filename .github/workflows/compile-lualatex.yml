@@ -1,3 +1,4 @@
+# -*- mode: yaml; indent-tabs-mode: nil; tab-width: 2 -*-
 name: Compile LuaLaTeX Documents
 permissions:
   contents: write
@@ -39,9 +40,6 @@ on:
           - 'all'
 
 jobs:
-  # -------------------------------------------------------------
-  # Job 1: Compile a single selected document on demand
-  # -------------------------------------------------------------
   compile-single:
     if: "${{ github.event_name == 'workflow_dispatch' && github.event.inputs.target_doc != 'all' }}"
     runs-on: ubuntu-latest
@@ -70,28 +68,27 @@ jobs:
           fc-cache -f
           luaotfload-tool --update
 
-- name: Compile with LuaLaTeX
+      - name: Compile with LuaLaTeX
         run: |
           TARGET="${{ github.event.inputs.target_doc }}"
-          TARGET_DIR=$(dirname "$TARGET")
-          BASENAME=$(basename "$TARGET" .tex)
-
+          TARGET_DIR="$(dirname "$TARGET")"
+          BASENAME="$(basename "$TARGET" .tex)"
           OUT_DIR="$GITHUB_WORKSPACE/artifacts"
           mkdir -p "$OUT_DIR"
 
           cd "$GITHUB_WORKSPACE"
           if [ "$TARGET_DIR" = "." ]; then
-            export TEXINPUTS=".:${GITHUB_WORKSPACE}:"
-            export BIBINPUTS=".:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
+            TEXINPUTS=".:${GITHUB_WORKSPACE}:"
+            BIBINPUTS=".:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           else
-            export TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
-            export BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
+            TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
+            BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           fi
+          export TEXINPUTS BIBINPUTS
 
           echo "==> Compiling $TARGET from workspace root"
           set +e
-          latexmk -lualatex -verbose -interaction=nonstopmode -synctex=1 \
-                  -outdir="$OUT_DIR" "$TARGET"
+          latexmk -lualatex -verbose -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
           BUILD_EXIT=$?
           set -e
 
@@ -106,22 +103,22 @@ jobs:
             cat "$OUT_DIR/${BASENAME}.blg"
           fi
 
-          if [ $BUILD_EXIT -ne 0 ]; then
+          if [ "$BUILD_EXIT" -ne 0 ]; then
             echo "❌ LuaLaTeX / latexmk failed with exit code $BUILD_EXIT"
             echo "::error::Compilation failed for $TARGET (exit code $BUILD_EXIT)."
             if [ -f "$OUT_DIR/${BASENAME}.log" ]; then
               grep -n -C 3 "^!" "$OUT_DIR/${BASENAME}.log" || true
             fi
-            exit $BUILD_EXIT
+            exit "$BUILD_EXIT"
           fi
 
       - name: Audit BibLaTeX Unresolved Placeholders
         run: |
           python3 - << 'EOF'
+          import glob
           import os
           import re
           import sys
-          import glob
 
           TARGET_BANNER = "UNRESOLVED PLACEHOLDER REFERENCES DETECTED IN THIS BUILD:"
           PLACEHOLDER_MARKER = "Unresolved placeholder reference"
@@ -139,7 +136,6 @@ jobs:
 
           has_marker = PLACEHOLDER_MARKER in log_content
           has_banner = TARGET_BANNER in log_content
-
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
 
           if not (has_marker or has_banner):
@@ -205,7 +201,6 @@ jobs:
       - name: Commit artifacts to repository
         run: |
           cd "$GITHUB_WORKSPACE"
-
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
@@ -234,9 +229,6 @@ jobs:
             artifacts*/**/*.json
           if-no-files-found: warn
 
-  # -------------------------------------------------------------
-  # Job 2: Compile all defined documents in parallel (push or dispatch 'all')
-  # -------------------------------------------------------------
   compile-matrix:
     if: "${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.target_doc == 'all') }}"
     runs-on: ubuntu-latest
@@ -293,23 +285,22 @@ jobs:
       - name: Compile ${{ matrix.slug }} with LuaLaTeX
         run: |
           TARGET="${{ matrix.path }}"
-          TARGET_DIR=$(dirname "$TARGET")
-          BASENAME=$(basename "$TARGET" .tex)
-
+          TARGET_DIR="$(dirname "$TARGET")"
+          BASENAME="$(basename "$TARGET" .tex)"
           OUT_DIR="$GITHUB_WORKSPACE/artifacts-${{ matrix.slug }}"
           mkdir -p "$OUT_DIR"
 
           cd "$GITHUB_WORKSPACE"
           if [ "$TARGET_DIR" = "." ]; then
-            export TEXINPUTS=".:${GITHUB_WORKSPACE}:"
-            export BIBINPUTS=".:${GITHUB_WORKSPACE}:"
+            TEXINPUTS=".:${GITHUB_WORKSPACE}:"
+            BIBINPUTS=".:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           else
-            export TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
-            export BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
+            TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
+            BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           fi
+          export TEXINPUTS BIBINPUTS
 
-          latexmk -lualatex -interaction=nonstopmode -synctex=1 \
-                  -outdir="$OUT_DIR" "$TARGET"
+          latexmk -lualatex -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
 
       - name: Upload Artifacts (${{ matrix.slug }})
         uses: actions/upload-artifact@v4
