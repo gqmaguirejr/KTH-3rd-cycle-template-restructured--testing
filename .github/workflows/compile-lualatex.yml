@@ -88,7 +88,7 @@ jobs:
 
           echo "==> Compiling $TARGET from workspace root"
           set +e
-          latexmk -lualatex -verbose -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
+          latexmk -r latexmkrc-github -lualatex -verbose -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
           BUILD_EXIT=$?
           set -e
 
