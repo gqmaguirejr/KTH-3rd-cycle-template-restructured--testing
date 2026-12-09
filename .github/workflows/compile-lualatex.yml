@@ -4,11 +4,11 @@ permissions:
   contents: write
 
 on:
-  push:
-    branches: [ main ]
-    paths:
-      - '**.tex'
-      - '**.bib'
+#  push:
+#    branches: [ main ]
+#    paths:
+#      - '**.tex'
+#      - '**.bib'
   workflow_dispatch:
     inputs:
       target_doc:
@@ -311,7 +311,7 @@ jobs:
           fi
           export TEXINPUTS BIBINPUTS
 
-          latexmk -lualatex -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
+          latexmk -r latexmkrc-github -lualatex -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
 
       - name: Upload Artifacts (${{ matrix.slug }})
         uses: actions/upload-artifact@v4
