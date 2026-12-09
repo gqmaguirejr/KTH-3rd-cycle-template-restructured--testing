@@ -200,10 +200,14 @@ jobs:
           EOF
 
       - name: Diff examplethesis.aux if latexmk fails
-        if: failure()
+          if: failure()
           run: |
-            ls -la artifacts/
-            tail -n 60 artifacts/examplethesis.aux
+            if [ -f artifacts/examplethesis.aux ]; then
+              ls -la artifacts/
+              tail -n 60 artifacts/examplethesis.aux
+            else
+              echo "No artifacts/examplethesis.aux found"
+            fi
 
       - name: Commit artifacts to repository
         run: |
