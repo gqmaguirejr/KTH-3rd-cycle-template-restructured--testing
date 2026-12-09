@@ -221,11 +221,13 @@ jobs:
 
       - name: Diff .aux across passes if latexmk fails
         if: failure()
+        shell: bash
         run: |
           TARGET="${{ github.event.inputs.target_doc }}"
           BASENAME="$(basename "$TARGET" .tex)"
           OUT_DIR="artifacts"
-          PASSES=($(ls -1v "$OUT_DIR/${BASENAME}.aux.pass"* 2>/dev/null || true))
+          shopt -s nullglob
+          PASSES=("$OUT_DIR/${BASENAME}.aux.pass"*)
           COUNT=${#PASSES[@]}
           echo "Found $COUNT .aux pass snapshots for $BASENAME"
           if [ "$COUNT" -ge 2 ]; then
