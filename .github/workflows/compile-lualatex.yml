@@ -77,11 +77,10 @@ jobs:
           echo "TEXMFCACHE=$(kpsewhich -var-value=TEXMFCACHE)"
           echo "TEXMFVAR=$(kpsewhich -var-value=TEXMFVAR)"
 
-          luaotfload-tool --update --verbose=1
-          ls -la "$CACHE_DIR" "$CACHE_DIR/texmf-var"
-          find "$CACHE_DIR" -maxdepth 4 -ls
-          TEXMFCACHE="$CACHE_DIR" TEXMFVAR="$CACHE_DIR/texmf-var" \
-            lualatex -interaction=nonstopmode -halt-on-error "\relax\end"
+          luaotfload-tool --diagnose --verbose=1 || true
+          env -u TEXMFCACHE TEXMFVAR="$CACHE_DIR/texmf-var" \
+          lualatex -interaction=nonstopmode -halt-on-error "\relax\end"
+
 
       - name: Compile with LuaLaTeX
         run: |
