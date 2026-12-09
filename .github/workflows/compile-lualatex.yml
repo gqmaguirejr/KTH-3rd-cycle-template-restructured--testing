@@ -72,13 +72,9 @@ jobs:
             fonts-noto-mono
           fc-cache -f
 
-          #export TEXMFCACHE="$CACHE_DIR"
-          #export TEXMFVAR="$CACHE_DIR/texmf-var"
-          #echo "TEXMFCACHE=$(kpsewhich -var-value=TEXMFCACHE)"
-          #echo "TEXMFVAR=$(kpsewhich -var-value=TEXMFVAR)"
-
-          export TEXMFCACHE="$GITHUB_WORKSPACE/cache"
-          export TEXMFVAR="$GITHUB_WORKSPACE/cache/texmf-var"
+          unset TEXMFCACHE
+          export TEXMFVAR="$CACHE_DIR/texmf-var"
+          export HOME="$CACHE_DIR"
           luaotfload-tool --update --verbose=1
           luaotfload-tool --diagnose || true
 
@@ -100,9 +96,10 @@ jobs:
             TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
             BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           fi
-          TEXMFCACHE="$CACHE_DIR"
-          TEXMFVAR="$CACHE_DIR/texmf-var"
-          export TEXINPUTS BIBINPUTS TEXMFCACHE TEXMFVAR
+          unset TEXMFCACHE
+          export TEXINPUTS BIBINPUTS
+          export TEXMFVAR="$CACHE_DIR/texmf-var"
+          export HOME="$CACHE_DIR"
 
           if [ -f "$OUT_DIR/${BASENAME}.aux" ]; then
             cp "$OUT_DIR/${BASENAME}.aux" "/tmp/${BASENAME}.aux.prev"
@@ -325,13 +322,9 @@ jobs:
             fonts-noto-mono
           fc-cache -f
 
-          #export TEXMFCACHE="$CACHE_DIR"
-          #export TEXMFVAR="$CACHE_DIR/texmf-var"
-          #echo "TEXMFCACHE=$(kpsewhich -var-value=TEXMFCACHE)"
-          #echo "TEXMFVAR=$(kpsewhich -var-value=TEXMFVAR)"
-
-          export TEXMFCACHE="$GITHUB_WORKSPACE/cache"
-          export TEXMFVAR="$GITHUB_WORKSPACE/cache/texmf-var"
+          unset TEXMFCACHE
+          export TEXMFVAR="$CACHE_DIR/texmf-var"
+          export HOME="$CACHE_DIR"
           luaotfload-tool --update --verbose=1
           luaotfload-tool --diagnose || true
 
@@ -353,9 +346,10 @@ jobs:
             TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
             BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           fi
-          TEXMFCACHE="$CACHE_DIR"
-          TEXMFVAR="$CACHE_DIR/texmf-var"
-          export TEXINPUTS BIBINPUTS TEXMFCACHE TEXMFVAR
+          unset TEXMFCACHE
+          export TEXINPUTS BIBINPUTS
+          export TEXMFVAR="$CACHE_DIR/texmf-var"
+          export HOME="$CACHE_DIR"
 
           latexmk -norc -r latexmkrc-github -lualatex -verbose -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
 
