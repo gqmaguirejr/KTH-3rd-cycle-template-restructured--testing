@@ -199,6 +199,12 @@ jobs:
           sys.exit(0)
           EOF
 
+      - name: Diff examplethesis.aux if latexmk fails
+        if: failure()
+          run: |
+            ls -la artifacts/
+            tail -n 60 artifacts/examplethesis.aux
+
       - name: Commit artifacts to repository
         run: |
           cd "$GITHUB_WORKSPACE"
