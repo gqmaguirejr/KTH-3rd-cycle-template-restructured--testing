@@ -277,3 +277,11 @@ language=[LaTeX]{TeX},
   ]%
 }
 \AfterEndEnvironment{minted}{\end{mdframed}}
+
+
+% fix processing of U+002D so that it does not turn into a Math Minus character in listings
+\makeatletter
+\lst@CCPutMacro
+    \lst@ProcessOther {"2D}{\lst@ttfamily{-{}}{-}}
+    \@empty\z@\@empty
+\makeatother
