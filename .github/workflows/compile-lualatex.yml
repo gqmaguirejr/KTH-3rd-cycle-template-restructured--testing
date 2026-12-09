@@ -244,6 +244,9 @@ jobs:
           else
             echo "No $OUT_DIR/${BASENAME}.aux found"
           fi
+          ls -la abstract.tmp keywords.tmp fordiva.json "$OUT_DIR"/ 2>/dev/null || true
+          [ -f fordiva.json ] && cp fordiva.json "$OUT_DIR/"
+          [ -f "$OUT_DIR/fordiva.json" ] && cat "$OUT_DIR/fordiva.json"
 
       - name: Commit artifacts to repository
         run: |
