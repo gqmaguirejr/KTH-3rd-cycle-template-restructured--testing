@@ -14,7 +14,7 @@ on:
       target_doc:
         description: 'Select document to compile (or choose "all")'
         required: true
-        default: 'README_notes/README_programmer_notes_Biber_and_BibLaTeX.tex'
+        default: 'examplethesis.tex'
         type: choice
         options:
           - 'examplethesis.tex'
