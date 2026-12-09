@@ -77,7 +77,7 @@ jobs:
           echo "TEXMFCACHE=$(kpsewhich -var-value=TEXMFCACHE)"
           echo "TEXMFVAR=$(kpsewhich -var-value=TEXMFVAR)"
 
-          luaotfload-tool --update --verbose
+          luaotfload-tool --update --verbose=1
           ls -la "$CACHE_DIR" "$CACHE_DIR/texmf-var"
 
       - name: Compile with LuaLaTeX
@@ -328,7 +328,7 @@ jobs:
           echo "TEXMFCACHE=$(kpsewhich -var-value=TEXMFCACHE)"
           echo "TEXMFVAR=$(kpsewhich -var-value=TEXMFVAR)"
 
-          luaotfload-tool --update --verbose
+          luaotfload-tool --update --verbose=1
           ls -la "$CACHE_DIR" "$CACHE_DIR/texmf-var"
 
       - name: Compile ${{ matrix.slug }} with LuaLaTeX
