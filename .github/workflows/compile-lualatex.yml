@@ -102,7 +102,7 @@ jobs:
 
           echo "==> Compiling $TARGET from workspace root"
           set +e
-          latexmk -r latexmkrc-github -lualatex -verbose -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
+          latexmk -norc -r latexmkrc-github -lualatex -verbose -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
           BUILD_EXIT=$?
           set -e
 
@@ -337,7 +337,7 @@ jobs:
           TEXMFVAR="$CACHE_DIR/texmf-var"
           export TEXINPUTS BIBINPUTS TEXMFCACHE TEXMFVAR
 
-          latexmk -r latexmkrc-github -lualatex -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
+          latexmk -norc -r latexmkrc-github -lualatex -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
 
       - name: Upload Artifacts (${{ matrix.slug }})
         uses: actions/upload-artifact@v4
