@@ -244,9 +244,6 @@ jobs:
           else
             echo "No $OUT_DIR/${BASENAME}.aux found"
           fi
-          ls -la abstract.tmp keywords.tmp fordiva.json "$OUT_DIR"/ 2>/dev/null || true
-          [ -f fordiva.json ] && cp fordiva.json "$OUT_DIR/"
-          [ -f "$OUT_DIR/fordiva.json" ] && cat "$OUT_DIR/fordiva.json"
 
       - name: Commit artifacts to repository
         run: |
@@ -254,6 +251,10 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+          ls -la abstract.tmp keywords.tmp fordiva.json "$OUT_DIR"/ 2>/dev/null || true
+          [ -f fordiva.json ] && cp fordiva.json "$OUT_DIR/"
+          [ -f "$OUT_DIR/fordiva.json" ] && cat "$OUT_DIR/fordiva.json"
 
           find artifacts -type f \( -name "*.bib" -o -name "*.json" -o -name "*.log" \) -print0 | xargs -0 -r git add -f
 
