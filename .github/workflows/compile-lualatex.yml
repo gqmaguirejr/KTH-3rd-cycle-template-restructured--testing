@@ -58,6 +58,7 @@ jobs:
 
       - name: Prepare Cache and Install System Fonts
         run: |
+          export TERM=xterm
           CACHE_DIR="$GITHUB_WORKSPACE/cache"
           mkdir -p "$CACHE_DIR/texmf-var"
           chmod -R u+rwx "$CACHE_DIR"
@@ -71,10 +72,17 @@ jobs:
             fonts-noto-mono
           fc-cache -f
 
-          TEXMFCACHE="$CACHE_DIR" TEXMFVAR="$CACHE_DIR/texmf-var" luaotfload-tool --update
+          export TEXMFCACHE="$CACHE_DIR"
+          export TEXMFVAR="$CACHE_DIR/texmf-var"
+          echo "TEXMFCACHE=$(kpsewhich -var-value=TEXMFCACHE)"
+          echo "TEXMFVAR=$(kpsewhich -var-value=TEXMFVAR)"
+
+          luaotfload-tool --update --verbose
+          ls -la "$CACHE_DIR" "$CACHE_DIR/texmf-var"
 
       - name: Compile with LuaLaTeX
         run: |
+          export TERM=xterm
           TARGET="${{ github.event.inputs.target_doc }}"
           TARGET_DIR="$(dirname "$TARGET")"
           BASENAME="$(basename "$TARGET" .tex)"
@@ -301,6 +309,7 @@ jobs:
 
       - name: Prepare Cache and Install System Fonts
         run: |
+          export TERM=xterm
           CACHE_DIR="$GITHUB_WORKSPACE/cache"
           mkdir -p "$CACHE_DIR/texmf-var"
           chmod -R u+rwx "$CACHE_DIR"
@@ -314,10 +323,17 @@ jobs:
             fonts-noto-mono
           fc-cache -f
 
-          TEXMFCACHE="$CACHE_DIR" TEXMFVAR="$CACHE_DIR/texmf-var" luaotfload-tool --update
+          export TEXMFCACHE="$CACHE_DIR"
+          export TEXMFVAR="$CACHE_DIR/texmf-var"
+          echo "TEXMFCACHE=$(kpsewhich -var-value=TEXMFCACHE)"
+          echo "TEXMFVAR=$(kpsewhich -var-value=TEXMFVAR)"
+
+          luaotfload-tool --update --verbose
+          ls -la "$CACHE_DIR" "$CACHE_DIR/texmf-var"
 
       - name: Compile ${{ matrix.slug }} with LuaLaTeX
         run: |
+          export TERM=xterm
           TARGET="${{ matrix.path }}"
           TARGET_DIR="$(dirname "$TARGET")"
           BASENAME="$(basename "$TARGET" .tex)"
@@ -337,7 +353,7 @@ jobs:
           TEXMFVAR="$CACHE_DIR/texmf-var"
           export TEXINPUTS BIBINPUTS TEXMFCACHE TEXMFVAR
 
-          latexmk -norc -r latexmkrc-github -lualatex -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
+          latexmk -norc -r latexmkrc-github -lualatex -verbose -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
 
       - name: Upload Artifacts (${{ matrix.slug }})
         uses: actions/upload-artifact@v4
