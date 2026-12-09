@@ -117,7 +117,7 @@
   }%
 }
 \end{comment}
-
+\begin{comment}
 \newcommand{\DeclareUnicodeFallback}[3]{% #1: Hex code, #2: Fallback font switch, #3: Primary char
   \newunicodechar{#3}{%
     \begingroup
@@ -126,6 +126,20 @@
         \uppercase{\Uchar"#1}%
       \else
         {#2\upshape\uppercase{\Uchar"#1}}%
+      \fi
+    \endgroup
+  }%
+}
+\end{comment}
+
+\newcommand{\DeclareUnicodeFallback}[3]{% #1: Hex code, #2: Fallback font switch, #3: Primary char
+  \newunicodechar{#3}{%
+    \begingroup
+      \upshape
+      \iffontchar\font"#1\relax
+        \Uchar"#1\relax
+      \else
+        {#2\upshape\Uchar"#1\relax}%
       \fi
     \endgroup
   }%
