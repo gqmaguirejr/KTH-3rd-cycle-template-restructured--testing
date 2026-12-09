@@ -56,8 +56,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Install System Fonts
+      - name: Prepare Cache and Install System Fonts
         run: |
+          CACHE_DIR="$GITHUB_WORKSPACE/cache"
+          mkdir -p "$CACHE_DIR/texmf-var"
+          chmod -R u+rwx "$CACHE_DIR"
+
           apt-get update && apt-get install -y --no-install-recommends \
             fontconfig \
             fonts-noto-core \
@@ -66,7 +70,8 @@ jobs:
             fonts-noto-cjk-extra \
             fonts-noto-mono
           fc-cache -f
-          luaotfload-tool --update
+
+          TEXMFCACHE="$CACHE_DIR" TEXMFVAR="$CACHE_DIR/texmf-var" luaotfload-tool --update
 
       - name: Compile with LuaLaTeX
         run: |
@@ -74,7 +79,8 @@ jobs:
           TARGET_DIR="$(dirname "$TARGET")"
           BASENAME="$(basename "$TARGET" .tex)"
           OUT_DIR="$GITHUB_WORKSPACE/artifacts"
-          mkdir -p "$OUT_DIR"
+          CACHE_DIR="$GITHUB_WORKSPACE/cache"
+          mkdir -p "$OUT_DIR" "$CACHE_DIR/texmf-var"
 
           cd "$GITHUB_WORKSPACE"
           if [ "$TARGET_DIR" = "." ]; then
@@ -84,7 +90,15 @@ jobs:
             TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
             BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           fi
-          export TEXINPUTS BIBINPUTS
+          TEXMFCACHE="$CACHE_DIR"
+          TEXMFVAR="$CACHE_DIR/texmf-var"
+          export TEXINPUTS BIBINPUTS TEXMFCACHE TEXMFVAR
+
+          if [ -f "$OUT_DIR/${BASENAME}.aux" ]; then
+            cp "$OUT_DIR/${BASENAME}.aux" "/tmp/${BASENAME}.aux.prev"
+          else
+            rm -f "/tmp/${BASENAME}.aux.prev"
+          fi
 
           echo "==> Compiling $TARGET from workspace root"
           set +e
@@ -204,7 +218,11 @@ jobs:
         run: |
           if [ -f artifacts/examplethesis.aux ]; then
             ls -la artifacts/
-            tail -n 60 artifacts/examplethesis.aux
+            if [ -f /tmp/examplethesis.aux.prev ]; then
+              diff -u /tmp/examplethesis.aux.prev artifacts/examplethesis.aux || true
+            else
+              tail -n 60 artifacts/examplethesis.aux
+            fi
           else
             echo "No artifacts/examplethesis.aux found"
           fi
@@ -281,8 +299,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install System Fonts
+      - name: Prepare Cache and Install System Fonts
         run: |
+          CACHE_DIR="$GITHUB_WORKSPACE/cache"
+          mkdir -p "$CACHE_DIR/texmf-var"
+          chmod -R u+rwx "$CACHE_DIR"
+
           apt-get update && apt-get install -y --no-install-recommends \
             fontconfig \
             fonts-noto-core \
@@ -291,7 +313,8 @@ jobs:
             fonts-noto-cjk-extra \
             fonts-noto-mono
           fc-cache -f
-          luaotfload-tool --update
+
+          TEXMFCACHE="$CACHE_DIR" TEXMFVAR="$CACHE_DIR/texmf-var" luaotfload-tool --update
 
       - name: Compile ${{ matrix.slug }} with LuaLaTeX
         run: |
@@ -299,7 +322,8 @@ jobs:
           TARGET_DIR="$(dirname "$TARGET")"
           BASENAME="$(basename "$TARGET" .tex)"
           OUT_DIR="$GITHUB_WORKSPACE/artifacts-${{ matrix.slug }}"
-          mkdir -p "$OUT_DIR"
+          CACHE_DIR="$GITHUB_WORKSPACE/cache"
+          mkdir -p "$OUT_DIR" "$CACHE_DIR/texmf-var"
 
           cd "$GITHUB_WORKSPACE"
           if [ "$TARGET_DIR" = "." ]; then
@@ -309,7 +333,9 @@ jobs:
             TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
             BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           fi
-          export TEXINPUTS BIBINPUTS
+          TEXMFCACHE="$CACHE_DIR"
+          TEXMFVAR="$CACHE_DIR/texmf-var"
+          export TEXINPUTS BIBINPUTS TEXMFCACHE TEXMFVAR
 
           latexmk -r latexmkrc-github -lualatex -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
 
