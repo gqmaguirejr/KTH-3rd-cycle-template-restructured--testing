@@ -87,6 +87,7 @@ jobs:
           OUT_DIR="$GITHUB_WORKSPACE/artifacts"
           CACHE_DIR="$GITHUB_WORKSPACE/cache"
           mkdir -p "$OUT_DIR" "$CACHE_DIR/texmf-var"
+          rm -f "$OUT_DIR/${BASENAME}.aux.pass"*
 
           cd "$GITHUB_WORKSPACE"
           if [ "$TARGET_DIR" = "." ]; then
@@ -101,15 +102,11 @@ jobs:
           export TEXMFVAR="$CACHE_DIR/texmf-var"
           export HOME="$CACHE_DIR"
 
-          if [ -f "$OUT_DIR/${BASENAME}.aux" ]; then
-            cp "$OUT_DIR/${BASENAME}.aux" "/tmp/${BASENAME}.aux.prev"
-          else
-            rm -f "/tmp/${BASENAME}.aux.prev"
-          fi
-
           echo "==> Compiling $TARGET from workspace root"
           set +e
-          latexmk -norc -r latexmkrc-github -lualatex -verbose -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
+          latexmk -norc -r latexmkrc-github \
+            -e '$lualatex = q{sh -c '\''lualatex -interaction=nonstopmode -synctex=1 -recorder -output-directory="'"$OUT_DIR"'" "$1"; rc=$?; n=$(ls -1 "'"$OUT_DIR"'/'"$BASENAME"'.aux.pass"* 2>/dev/null | wc -l); n=$((n+1)); [ -f "'"$OUT_DIR"'/'"$BASENAME"'.aux" ] && cp "'"$OUT_DIR"'/'"$BASENAME"'.aux" "'"$OUT_DIR"'/'"$BASENAME"'.aux.pass$n"; exit $rc'\'' -- %S};' \
+            -lualatex -verbose -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
           BUILD_EXIT=$?
           set -e
 
@@ -130,6 +127,8 @@ jobs:
             if [ -f "$OUT_DIR/${BASENAME}.log" ]; then
               echo "=== First 15 TeX errors in ${BASENAME}.log ==="
               grep -n -C 2 "^!" "$OUT_DIR/${BASENAME}.log" | head -n 60 || true
+              echo "=== Rerun / Reference / Label warnings in ${BASENAME}.log ==="
+              grep -nE "Rerun|Label\(s\) may have changed|There were undefined|No file " "$OUT_DIR/${BASENAME}.log" | tail -n 60 || true
             fi
             exit "$BUILD_EXIT"
           fi
@@ -220,18 +219,24 @@ jobs:
           sys.exit(0)
           EOF
 
-      - name: Diff examplethesis.aux if latexmk fails
+      - name: Diff .aux across passes if latexmk fails
         if: failure()
         run: |
-          if [ -f artifacts/examplethesis.aux ]; then
-            ls -la artifacts/
-            if [ -f /tmp/examplethesis.aux.prev ]; then
-              diff -u /tmp/examplethesis.aux.prev artifacts/examplethesis.aux || true
-            else
-              tail -n 60 artifacts/examplethesis.aux
-            fi
+          TARGET="${{ github.event.inputs.target_doc }}"
+          BASENAME="$(basename "$TARGET" .tex)"
+          OUT_DIR="artifacts"
+          PASSES=($(ls -1v "$OUT_DIR/${BASENAME}.aux.pass"* 2>/dev/null || true))
+          COUNT=${#PASSES[@]}
+          echo "Found $COUNT .aux pass snapshots for $BASENAME"
+          if [ "$COUNT" -ge 2 ]; then
+            PREV="${PASSES[$((COUNT-2))]}"
+            LAST="${PASSES[$((COUNT-1))]}"
+            echo "=== diff -u $PREV $LAST ==="
+            diff -u "$PREV" "$LAST" || true
+          elif [ -f "$OUT_DIR/${BASENAME}.aux" ]; then
+            tail -n 60 "$OUT_DIR/${BASENAME}.aux"
           else
-            echo "No artifacts/examplethesis.aux found"
+            echo "No $OUT_DIR/${BASENAME}.aux found"
           fi
 
       - name: Commit artifacts to repository
@@ -263,6 +268,7 @@ jobs:
             artifacts*/**/*.log
             artifacts*/**/*.bib
             artifacts*/**/*.json
+            artifacts*/**/*.aux.pass*
           if-no-files-found: warn
 
   compile-matrix:
