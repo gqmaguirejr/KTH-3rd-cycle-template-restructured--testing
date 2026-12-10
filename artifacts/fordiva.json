@@ -1,0 +1,91 @@
+{
+  "Author1":{
+    "Last name":"Maguire Jr",
+    "First name":"Gerald Quentin",
+    "ORCiD":"xxxxx-xxxx-xxxx-xxxx",
+    "Local User Id":"u1d13i2c",
+    "E-mail":"maguire@kth.se",
+    "organisation":{
+      "L1":"School of Electrical Engineering and Computer Science"
+    }
+  },
+  "Course Info":{
+    "Cycle":"3"
+  },
+  "Degree1":{
+    "subjectArea":"Information and Communication Technology",
+    "Degree":"Doctorate",
+    "Degree modifier":"Philosophy",
+    "subjectcode":"INFKTEKN"
+  },
+  "Title":{
+    "Language":"eng",
+    "Subtitle":"A subtitle in the language of the thesis",
+    "Main title":"This is the title in the language of the thesis"
+  },
+  "Alternative title":{
+    "Language":"swe",
+    "Subtitle":"Detta är den svenska översättningen av undertiteln",
+    "Main title":"Detta är den svenska översättningen av titeln"
+  },
+  "Supervisor1":{
+    "Last name":"Maguire Jr",
+    "First name":"Gerald Quentin",
+    "E-mail":"maguire@kth.se",
+    "Local User Id":"u1d13i2c",
+    "organisation":{
+      "L2":"Software & Computer Systems",
+      "L1":"School of Electrical Engineering and Computer Science"
+    }
+  },
+  "Supervisor2":{
+    "Last name":"Kostic",
+    "First name":"Dejan",
+    "E-mail":"dmk@kth.se",
+    "Local User Id":"u1XXXXXX",
+    "organisation":{
+      "L2":"Software & Computer Systems",
+      "L1":"School of Electrical Engineering and Computer Science"
+    }
+  },
+  "Supervisor3":{
+    "Last name":"Björnson",
+    "First name":"Emil",
+    "E-mail":"emilbjo@kth.se",
+    "Local User Id":"u1XXXXXX",
+    "organisation":{
+      "L2":"Communication Systems",
+      "L1":"School of Electrical Engineering and Computer Science"
+    }
+  },
+  "Opponents":{
+    "Name":"A. B. Normal \\& A. X. E. Normalè"
+  },
+  "National Subject Categories":"ddddd, ddddd",
+  "SDGs":"XXX, XXX",
+  "Other information":{
+    "Year":"2026",
+    "Number of pages":"xxvi, 81"
+  },
+  "Series":{
+    "No. in series":"2026:0000",
+    "Title of series":"TRITA -- XXX-AVL"
+  },
+  "ISBN":"978-91-8106-***-*",
+  "Copyrightleft":"copyright",
+  "Presentation":{
+    "Date":"2026-04-01 14:00",
+    "Language":"eng",
+    "City":"Stockholm",
+    "Address":"Brinellvägen 8, plan 4, KTH Campus",
+    "Room":"Kollegiesalen and via Zoom https://kth-se.zoom.us/j/ddddddddddd"
+  },
+  "abstracts":{
+    "swe":"Skriv in din svenska sammanfattning eller abstrakt här!\n",
+    "eng":"\\engExpl {Enter your abstract here and remove this line!} An abstract is (typically) about 250 to 350 words (1/2 A4-page) with the following components: \\par \\begin {itemize} \\item What is the topic area? (optional) Introduces the subject area for your research. \\item Short problem statement \\item Why was this problem worth a third-cycle thesis? (\\ie why is the problem both significant and of a suitable degree of difficulty for your intended degree? Why has no one else solved it yet?) \\item How did you solve the problem? What was your method/insight? \\item Results/Conclusions/Consequences/Impact: What are your key results/\\linebreak [4]conclusions? What will others do based on your results? What can be done now that you have finished --- that could not be done before your research was completed? \\end {itemize} \\par \n"
+  },
+  "keywords":{
+    "swe":" NyckelordA, NyckelordB, NyckelordC\n",
+    "eng":" KeywordA, KeywordB, KeywordC\n"
+  }
+}
