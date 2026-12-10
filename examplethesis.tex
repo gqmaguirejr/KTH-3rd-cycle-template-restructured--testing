@@ -840,7 +840,6 @@ We would like to thank xxxx for having yyyy.
 \renewcommand{\cftlottitlefont}{\FigtreeFont\fontsize{24}{26}\fontseries{md}\selectfont} 
 \listoftables
 \cleardoublepage
-\renewcommand{\cftloltitlefont}{\FigtreeFont\fontsize{24}{26}\fontseries{md}\selectfont}
 \lstlistoflistings
 \markboth{\lstlistlistingname}{}%
 \engExpl{If you have listings in your thesis. If not, then remove this preface page.}
@@ -863,10 +862,10 @@ We would like to thank xxxx for having yyyy.
 % Alter the formatting of the title
 % {{\vspace*{-80pt}\fontsize{19}{22}\selectfont\glossaryname\vspace*{-40pt}}}
 \ifinswedish
-  \printglossary[style=mylong, type=\acronymtype, title={Lista över akronymer och förkortningar}, titlemark={Lista över akronymer och förkortningar}]
+  \printglossary[style=mylong, type=\acronymtype, title={Lista över akronymer och förkortningar}]
   \markboth{Lista över akronymer och förkortningar}{}%
 \else
-  \printglossary[style=mylong, type=\acronymtype, title={List of Acronyms and abbreviations}, titlemark={List of Acronyms and abbreviations}]
+  \printglossary[style=mylong, type=\acronymtype, title={List of Acronyms and abbreviations}]
   \markboth{List of Acronyms and abbreviations}{}%
 \fi
 \engExpl{The list of acronyms and abbreviations should be in alphabetical order based on the spelling of the acronym or abbreviation.}
@@ -886,6 +885,7 @@ We would like to thank xxxx for having yyyy.
     % It is convenient to have a list of papers that are included in the thesis
     \chapter*{List of Publications}
     \label{chap:listOfPublications}
+    \markboth{List of Publications}{}%
 
     \engExpl{When defending a thesis, you must mention which scientific papers, patents, artifacts, datasets, … are included. Note that peer-reviewed artifacts are increasingly common, as some publications have ``badges'' for publications that include code, code that a reviewer has shown to be reproducible, \etc. See, for example, Artifact A.}
     \generalExpl{The titles of the publications are to be set in Figtree; however, this may not be possible, as Figtree lacks Greek characters, math symbols, \etc., that may appear in the titles. Therefore, you may need to change the font you are using for such a title. Papers E and F show two approaches for doing this. Paper E uses math mode to get the Greek characters, while Paper F uses a font that has the Greek characters. Further note that \textbackslash mystixmathfont has been used, rather than a font such as \textbackslash NotoSansFont --- as the overbar in the latter font is too low. The font could have been applied to the whole title, but this would result in serifed letters throughout. Both of these commands for fonts were introduced in \texttt{kththesis.cls}.}
