@@ -840,7 +840,10 @@ We would like to thank xxxx for having yyyy.
 \renewcommand{\cftlottitlefont}{\FigtreeFont\fontsize{24}{26}\fontseries{md}\selectfont} 
 \listoftables
 \cleardoublepage
-\lstlistoflistings\engExpl{If you have listings in your thesis. If not, then remove this preface page.}
+\renewcommand{\cftloltitlefont}{\FigtreeFont\fontsize{24}{26}\fontseries{md}\selectfont}
+\lstlistoflistings
+\markboth{\lstlistlistingname}{}%
+\engExpl{If you have listings in your thesis. If not, then remove this preface page.}
 \cleardoublepage
 
 % Include List of Algorithms (LOA) ---
@@ -860,15 +863,13 @@ We would like to thank xxxx for having yyyy.
 % Alter the formatting of the title
 % {{\vspace*{-80pt}\fontsize{19}{22}\selectfont\glossaryname\vspace*{-40pt}}}
 \ifinswedish
-\printglossary[style=mylong, type=\acronymtype, title={Lista över akronymer
-och förkortningar}]
+  \printglossary[style=mylong, type=\acronymtype, title={Lista över akronymer och förkortningar}, titlemark={Lista över akronymer och förkortningar}]
+  \markboth{Lista över akronymer och förkortningar}{}%
 \else
-\printglossary[style=mylong, type=\acronymtype, title={List of Acronyms and abbreviations}]
-%\printglossary[type=\acronymtype, title={List of acronyms and abbreviations}]
+  \printglossary[style=mylong, type=\acronymtype, title={List of Acronyms and abbreviations}, titlemark={List of Acronyms and abbreviations}]
+  \markboth{List of Acronyms and abbreviations}{}%
 \fi
-%\printnoidxglossary[style=mylong, title={List of acronyms and abbreviations}]
-\engExpl{The list of acronyms and abbreviations should be in alphabetical order based on the spelling of the acronym or abbreviation.
-}
+\engExpl{The list of acronyms and abbreviations should be in alphabetical order based on the spelling of the acronym or abbreviation.}
 \cleardoublepage
 
 % Include Nomenclature (optional) ---
