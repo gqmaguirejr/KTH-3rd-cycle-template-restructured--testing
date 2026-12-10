@@ -74,12 +74,20 @@ jobs:
           report_text = report_lines.read_text(encoding="utf-8") if report_lines.exists() else ""
 
           label_lookup = {}
-          for m in re.finditer(r"(\d{5})\s*\(([^)]+)\)", report_text):
+          for m in re.finditer(r"'(\d{5})\s+\((.+?)\)\s+\[score='", report_text):
               label_lookup[m.group(1)] = m.group(2).strip()
 
+          # Fallback if a 5-digit code appears without a trailing [score=...]
+          for m in re.finditer(r"(\d{5})\s+\(((?:[^()]|\([^()]*\))+)\)", report_text):
+              label_lookup.setdefault(m.group(1), m.group(2).strip())
+
           l3_lookup = {}
-          for m in re.finditer(r"(\d{3})\s*\(([^)]+)\)", report_text):
+          for m in re.finditer(r"'(\d{3})\s+\((.+?)\)\s+\[score='", report_text):
               l3_lookup[m.group(1)] = m.group(2).strip()
+
+          for m in re.finditer(r"(\d{3})\s+\(((?:[^()]|\([^()]*\))+)\)", report_text):
+              l3_lookup.setdefault(m.group(1), m.group(2).strip())
+
 
           tex_sections = [
               "% Suggested 5-digit SSIF codes (review and copy desired codes into custom_configuration.tex)",
