@@ -91,10 +91,10 @@ jobs:
 
           cd "$GITHUB_WORKSPACE"
           if [ "$TARGET_DIR" = "." ]; then
-            TEXINPUTS=".:${GITHUB_WORKSPACE}:"
+            TEXINPUTS=".:${GITHUB_WORKSPACE}:${OUT_DIR}:"
             BIBINPUTS=".:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           else
-            TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
+            TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${OUT_DIR}:"
             BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           fi
           unset TEXMFCACHE

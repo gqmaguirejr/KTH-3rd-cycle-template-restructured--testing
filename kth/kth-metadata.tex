@@ -14,22 +14,19 @@
 \newcommand{\SetNestedValue}[3]{\directlua{KTHMetadata.set_data({"#1", "#2"}, \luastring{\expanded{#3}})}}
 \newcommand{\SetDeepNestedValue}[4]{\directlua{KTHMetadata.set_data({"#1", "#2", "#3"}, \luastring{\expanded{#4}})}}
 
-
-
-
 % Correct the environments as well
 \NewEnviron{ThesisAbstract}[1]{%
-  \immediate\openout\tempfile=abstract.tmp
-  \immediate\write\tempfile{\unexpanded\expandafter{\BODY}}
-  \immediate\closeout\tempfile
+  \immediate\openout\tempfile=abstract.tmp%
+  \immediate\write\tempfile{\unexpanded\expandafter{\BODY}}%
+  \immediate\closeout\tempfile%
   \directlua{KTHMetadata.add_data_from_file("abstracts", "#1", "abstract.tmp")}%
   \BODY
 }
 
 \NewEnviron{ThesisKeywords}[1]{%
-  \immediate\openout\tempfile=keywords.tmp
-  \immediate\write\tempfile{\expanded{\BODY}}
-  \immediate\closeout\tempfile
+  \immediate\openout\tempfile=keywords.tmp%
+  \immediate\write\tempfile{\expanded{\BODY}}%
+  \immediate\closeout\tempfile%
   \directlua{KTHMetadata.add_data_from_file("keywords", "#1", "keywords.tmp")}%
   \BODY
 }
