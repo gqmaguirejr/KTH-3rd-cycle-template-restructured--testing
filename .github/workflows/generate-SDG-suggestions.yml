@@ -52,7 +52,7 @@ jobs:
             exit 1
           fi
 
-          python3 "$SCRIPT" "$FORDIVA_PATH" --verbose 2>&1 \vert{} tee "$OUT_DIR/sdg_verbose_report.txt"
+          python3 "$SCRIPT" "$FORDIVA_PATH" --verbose 2>&1 | tee "$OUT_DIR/sdg_verbose_report.txt"
 
       - name: Generate commented suggestions in generated/sdgs.tex and GitHub summary
         env:
