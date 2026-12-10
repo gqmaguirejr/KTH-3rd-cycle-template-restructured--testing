@@ -1,6 +1,9 @@
 # -*- mode: yaml; indent-tabs-mode: nil; tab-width: 2 -*-
 name: Generate National Subject Categories Suggestions
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
     inputs:
@@ -24,6 +27,7 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
+          persist-credentials: true
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -46,17 +50,19 @@ jobs:
             --json-out "$OUT_DIR/ssif_suggestions.json" \
             | tee "$OUT_DIR/comparison_report.txt"
 
-      - name: Format copy-ready \nationalsubjectcategories summary
+      - name: Generate commented suggestions in generated/nationalsubjectcategories.tex
         env:
           FORDIVA_PATH: ${{ github.event.inputs.fordiva_path }}
         run: |
           python3 - << 'EOF'
           import json
           import os
+          import re
           from pathlib import Path
 
           out_dir = Path("artifacts/ssif_suggestions")
           json_path = out_dir / "ssif_suggestions.json"
+          gen_path = Path("generated/nationalsubjectcategories.tex")
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
           fordiva_source = os.environ.get("FORDIVA_PATH") or "artifacts/fordiva.json"
 
@@ -65,28 +71,77 @@ jobs:
               raise SystemExit(0)
 
           records = json.loads(json_path.read_text(encoding="utf-8"))
+          report_lines = json_path.parent / "comparison_report.txt"
+          report_text = report_lines.read_text(encoding="utf-8") if report_lines.exists() else ""
+
+          label_lookup = {}
+          for m in re.finditer(r"(\d{5})\s*\(([^)]+)\)", report_text):
+              label_lookup[m.group(1)] = m.group(2).strip()
+
+          l3_lookup = {}
+          for m in re.finditer(r"(\d{3})\s*\(([^)]+)\)", report_text):
+              l3_lookup[m.group(1)] = m.group(2).strip()
+
+          tex_sections = [
+              "% Suggested 5-digit SSIF codes (review and copy desired codes into custom_configuration.tex)",
+              "% Generated as comments only; custom_configuration.tex remains the single source of truth.",
+              "%",
+          ]
           lines_md = [
               "### SSIF Category Suggestions (`\\nationalsubjectcategories`)",
               f"- **Source file:** `{fordiva_source}`",
+              "- **Output file:** `generated/nationalsubjectcategories.tex` (commented suggestions for manual review)",
               "",
           ]
 
           for rec in records:
               title = rec.get("title", "")
               current = rec.get("author_ssif_raw", [])
-              pred_5 = rec.get("pred_5", {})
-              liu_5 = rec.get("liu_5", {})
-              pred_3 = rec.get("pred_3_direct", {})
-              liu_3 = rec.get("liu_3", {})
+              pred_5 = rec.get("pred_5", {}) or {}
+              liu_5 = rec.get("liu_5", {}) or {}
+              pred_3 = rec.get("pred_3_direct", {}) or {}
+              liu_3 = rec.get("liu_3", {}) or {}
+
+              entries = []
+              for src_name, mapping, fmt in [
+                  ("Swepub API (L5)", pred_5, "{:.2f}"),
+                  ("LiU (L5)", liu_5, "{:.4f}"),
+              ]:
+                  for code, score in mapping.items():
+                      c_str = str(code)
+                      lbl = label_lookup.get(c_str, "SSIF L5")
+                      entries.append((float(score), int(c_str), c_str, src_name, lbl, fmt.format(float(score))))
+
+              entries.sort(key=lambda item: (-item[0], item[1], item[3]))
+
+              tex_sections.append("% \\nationalsubjectcategories{")
+              if entries:
+                  for _, _, c_str, src_name, lbl, s_fmt in entries:
+                      tex_sections.append(f"%   {c_str}, % {src_name}: {lbl} [score={s_fmt}]")
+              else:
+                  tex_sections.append("%   % No 5-digit L5 suggestions returned")
+              tex_sections.append("% }")
+              tex_sections.append("%")
+
+              l3_ctx = []
+              for k, v in pred_3.items():
+                  lbl3 = l3_lookup.get(str(k), "L3")
+                  l3_ctx.append(f"{k} (Swepub L3: {lbl3} [{float(v):.2f}])")
+              for k, v in liu_3.items():
+                  lbl3 = l3_lookup.get(str(k), "L3")
+                  l3_ctx.append(f"{k} (LiU L3: {lbl3} [{float(v):.4f}])")
+              if l3_ctx:
+                  tex_sections.append("% Reference 3-digit groups (for context / fallback if L5 abstains):")
+                  tex_sections.append("%   " + ", ".join(l3_ctx))
 
               ranked_5 = sorted(
-                  set(pred_5.keys()) | set(liu_5.keys()),
+                  set(str(k) for k in pred_5.keys()) | set(str(k) for k in liu_5.keys()),
                   key=lambda c: (
                       -max(
-                          float(pred_5.get(c, pred_5.get(str(c), 0.0))),
-                          float(liu_5.get(c, liu_5.get(str(c), 0.0))),
+                          float(pred_5.get(c, pred_5.get(int(c), 0.0) if c.isdigit() else 0.0)),
+                          float(liu_5.get(c, liu_5.get(int(c), 0.0) if c.isdigit() else 0.0)),
                       ),
-                      int(c),
+                      int(c) if c.isdigit() else 0,
                   ),
               )
 
@@ -94,26 +149,34 @@ jobs:
               lines_md.append(heading)
               lines_md.append(f"- **Current metadata:** `{', '.join(str(x) for x in current) if current else 'none'}`")
               lines_md.append("")
-              lines_md.append("| 5-Digit Code | Swepub L5 Score | LiU L5 Score |")
-              lines_md.append("|---:|---:|---:|")
+              lines_md.append("| 5-Digit Code | Description | Swepub L5 Score | LiU L5 Score |")
+              lines_md.append("|---:|:---|---:|---:|")
               for c in ranked_5:
-                  sw_s = pred_5.get(c, pred_5.get(str(c)))
-                  liu_s = liu_5.get(c, liu_5.get(str(c)))
+                  sw_s = pred_5.get(c, pred_5.get(int(c)) if c.isdigit() else None)
+                  liu_s = liu_5.get(c, liu_5.get(int(c)) if c.isdigit() else None)
                   sw_fmt = f"{float(sw_s):.2f}" if sw_s is not None else "—"
                   liu_fmt = f"{float(liu_s):.4f}" if liu_s is not None else "—"
-                  lines_md.append(f"| `{c}` | {sw_fmt} | {liu_fmt} |")
+                  desc = label_lookup.get(c, "—")
+                  lines_md.append(f"| `{c}` | {desc} | {sw_fmt} | {liu_fmt} |")
 
-              top_5_str = ", ".join(str(c) for c in ranked_5[:5])
               lines_md.append("")
-              lines_md.append("Copy desired 5-digit codes into `custom_configuration.tex`:")
+              lines_md.append("Review and copy desired codes into `custom_configuration.tex` (from `generated/nationalsubjectcategories.tex`):")
               lines_md.append("```latex")
-              lines_md.append("% \\nationalsubjectcategories{" + top_5_str + "}")
+              lines_md.append("% \\nationalsubjectcategories{")
+              for _, _, c_str, src_name, lbl, s_fmt in entries:
+                  lines_md.append(f"%   {c_str}, % {src_name}: {lbl} [score={s_fmt}]")
+              lines_md.append("% }")
               lines_md.append("```")
               if pred_3 or liu_3:
                   sw3_txt = ", ".join(f"{k} ({float(v):.2f})" for k, v in pred_3.items()) or "none"
                   liu3_txt = ", ".join(f"{k} ({float(v):.3f})" for k, v in liu_3.items()) or "none"
                   lines_md.append(f"*Reference L3 context — Swepub:* {sw3_txt} | *LiU:* {liu3_txt}")
               lines_md.append("")
+
+          gen_path.parent.mkdir(parents=True, exist_ok=True)
+          gen_tex = "\n".join(tex_sections).rstrip() + "\n"
+          gen_path.write_text(gen_tex, encoding="utf-8")
+          (out_dir / "nationalsubjectcategories.tex").write_text(gen_tex, encoding="utf-8")
 
           report_md = "\n".join(lines_md)
           (out_dir / "summary.md").write_text(report_md, encoding="utf-8")
@@ -122,6 +185,23 @@ jobs:
               with open(summary_path, "a", encoding="utf-8") as sf:
                   sf.write(report_md + "\n")
           EOF
+
+      - name: Commit generated suggestion file if updated
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+          if [ -f "generated/nationalsubjectcategories.tex" ]; then
+            git add -f generated/nationalsubjectcategories.tex
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: update SSIF suggestions in generated/nationalsubjectcategories.tex [skip ci]"
+              git pull --rebase origin "${{ github.ref_name }}"
+              git push origin "HEAD:${{ github.ref_name }}"
+            fi
+          fi
 
       - name: Upload Suggestion Artifacts
         if: always()
