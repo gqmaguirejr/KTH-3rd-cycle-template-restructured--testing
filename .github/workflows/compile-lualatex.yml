@@ -356,16 +356,19 @@ jobs:
 
           cd "$GITHUB_WORKSPACE"
           if [ "$TARGET_DIR" = "." ]; then
-            TEXINPUTS=".:${GITHUB_WORKSPACE}:"
+            TEXINPUTS=".:${GITHUB_WORKSPACE}:${OUT_DIR}:"
             BIBINPUTS=".:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           else
-            TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:"
+            TEXINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${OUT_DIR}:"
             BIBINPUTS=".:${GITHUB_WORKSPACE}/${TARGET_DIR}:${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}/lib:"
           fi
           unset TEXMFCACHE
           export TEXINPUTS BIBINPUTS
           export TEXMFVAR="$CACHE_DIR/texmf-var"
           export HOME="$CACHE_DIR"
+
+          export TEXMF_OUTPUT_DIRECTORY="$OUT_DIR"
+          rm -rf "$OUT_DIR/_minted"* "_minted"*
 
           latexmk -norc -r latexmkrc-github -lualatex -verbose -interaction=nonstopmode -synctex=1 -outdir="$OUT_DIR" "$TARGET"
 
