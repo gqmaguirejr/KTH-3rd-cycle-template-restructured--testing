@@ -3072,53 +3072,80 @@ def build_dual_language_term_index() -> dict[int, list[str]]:
     return mapping
 
 
+import json
+import re
+from pathlib import Path
 
-def extract_from_dual_language_json(json_path: Path) -> tuple[str, dict]:
+DEFAULT_EXACT_VALUES = {
+    "This is the title in the language of the thesis",
+    "A subtitle in the language of the thesis",
+    "Detta är den svenska översättningen av titeln",
+    "Detta är den svenska översättningen av undertiteln",
+    "KeywordA, KeywordB, KeywordC",
+    "NyckelordA, NyckelordB, NyckelordC",
+    "Skriv in din svenska sammanfattning eller abstrakt här!",
+    "{Enter your abstract here and remove this line!}",
+}
+
+_NORMALIZED_EXACT_DEFAULTS = {
+    re.sub(r"\s+", " ", s).strip() for s in DEFAULT_EXACT_VALUES
+}
+
+
+def _is_template_placeholder(text: str, max_offset: int = 25) -> bool:
+    norm = re.sub(r"\s+", " ", text).strip()
+    if not norm:
+        return True
+    return any(0 <= norm.find(default) <= max_offset for default in _NORMALIZED_EXACT_DEFAULTS)
+
+
+def _collect_non_default_texts(value, out: list[str], max_offset: int = 25) -> None:
+    if isinstance(value, str):
+        if not _is_template_placeholder(value, max_offset=max_offset):
+            out.append(value.strip())
+    elif isinstance(value, dict):
+        for v in value.values():
+            _collect_non_default_texts(v, out, max_offset=max_offset)
+    elif isinstance(value, list):
+        for item in value:
+            _collect_non_default_texts(item, out, max_offset=max_offset)
+
+
+def extract_from_dual_language_json(json_path: Path, max_offset: int = 25) -> tuple[str, dict]:
     """
-    Extracts all textual content across primary and alternative fields
-    (Title, Subtitle, Alternative Title, Keywords, and Abstracts in 'eng' and 'swe').
+    Extracts non-placeholder textual content across primary and alternative
+    titles, subtitles, keywords, and abstracts.
     """
     with open(json_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
-    corpus_parts = []
+    corpus_parts: list[str] = []
 
-    # 1. Primary Title
-    title_obj = data.get("Title", {})
-    if isinstance(title_obj, dict):
-        corpus_parts.append(title_obj.get("Main title", ""))
-        corpus_parts.append(title_obj.get("Subtitle", ""))
-    elif isinstance(title_obj, str):
-        corpus_parts.append(title_obj)
+    for key in ("Title", "Alternative title", "Subtitle", "subtitle"):
+        if key in data:
+            _collect_non_default_texts(data.get(key), corpus_parts, max_offset=max_offset)
 
-    # 2. Alternative Title
-    alt_title_obj = data.get("Alternative title", {})
-    if isinstance(alt_title_obj, dict):
-        corpus_parts.append(alt_title_obj.get("Main title", ""))
-        corpus_parts.append(alt_title_obj.get("Subtitle", ""))
-
-    # 3. Keywords (both English and Swedish)
-    keywords_obj = data.get("keywords", {})
+    keywords_obj = data.get("keywords")
     if isinstance(keywords_obj, dict):
-        corpus_parts.append(keywords_obj.get("eng", ""))
-        corpus_parts.append(keywords_obj.get("swe", ""))
-    elif isinstance(keywords_obj, str):
-        corpus_parts.append(keywords_obj)
+        for lang in ("eng", "swe"):
+            if lang in keywords_obj:
+                _collect_non_default_texts(keywords_obj.get(lang), corpus_parts, max_offset=max_offset)
+    elif keywords_obj is not None:
+        _collect_non_default_texts(keywords_obj, corpus_parts, max_offset=max_offset)
 
-    # 4. Abstracts (both English and Swedish)
-    abstracts_obj = data.get("abstracts", {})
+    abstracts_obj = data.get("abstracts")
     if isinstance(abstracts_obj, dict):
-        corpus_parts.append(abstracts_obj.get("eng", ""))
-        corpus_parts.append(abstracts_obj.get("swe", ""))
+        for lang in ("eng", "swe"):
+            if lang in abstracts_obj:
+                _collect_non_default_texts(abstracts_obj.get(lang), corpus_parts, max_offset=max_offset)
     else:
-        # Top-level language string fallbacks
-        corpus_parts.append(data.get("eng", ""))
-        corpus_parts.append(data.get("swe", ""))
+        for lang in ("eng", "swe"):
+            if lang in data:
+                _collect_non_default_texts(data.get(lang), corpus_parts, max_offset=max_offset)
 
     raw_corpus = ". ".join(p for p in corpus_parts if p)
     cleaned_corpus = clean_text_artifacts(raw_corpus)
     return cleaned_corpus, data
-
 
 def extract_from_pdf(pdf_path: Path) -> str:
     """Extracts text from PDF while removing references."""
